@@ -183,6 +183,14 @@ pub enum BuildingKind {
     Barn,
     /// A long hall under one roof for a big clan, with a door at each end.
     Longhouse,
+    /// GPS ground station: tracks positioning satellites, gives precision.
+    GpsGroundStation,
+    /// Satellite uplink: a ground dish that talks to telecom satellites.
+    SatelliteUplink,
+    /// Orbital relay: a ground control site for a relay constellation.
+    OrbitalRelay,
+    /// Deep-space relay: a ground site for Moon/Mars-class links.
+    DeepSpaceRelay,
 }
 
 impl BuildingKind {
@@ -366,6 +374,10 @@ impl BuildingKind {
             BuildingKind::Pen => "pen",
             BuildingKind::Barn => "barn",
             BuildingKind::Longhouse => "longhouse",
+            BuildingKind::GpsGroundStation => "gps_ground_station",
+            BuildingKind::SatelliteUplink => "satellite_uplink",
+            BuildingKind::OrbitalRelay => "orbital_relay",
+            BuildingKind::DeepSpaceRelay => "deep_space_relay",
         }
     }
 
@@ -550,6 +562,10 @@ impl BuildingKind {
             Pen,
             Barn,
             Longhouse,
+            GpsGroundStation,
+            SatelliteUplink,
+            OrbitalRelay,
+            DeepSpaceRelay,
         ]
     }
 }

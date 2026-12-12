@@ -112,9 +112,42 @@ pub async fn admin_reset_world_handler(
 
 /// Runs a sandbox command. The body is the command's outcome as JSON (see `CommandOutcome`), so the
 /// client can say what it did; the status is 200 when the world changed and 400 when it did not.
-pub async fn command_handler(State(s): State<AppState>, body: String) -> axum::response::Response {
+pub async fn command_handler(State(s): State<AppState>, headers: axum::http::HeaderMap, body: String) -> axum::response::Response {
     if body.len() > 4096 {
         return StatusCode::PAYLOAD_TOO_LARGE.into_response();
+    }
+    // Room mode (slice 3): the token decides who you are. The server
+    // rewrites `player`/`actor` from it, so a forged body cannot act
+    // as another player. God tools and admin need the host token.
+    if crate::config::rooms_enabled() {
+        let token = headers
+            .get(crate::room::TOKEN_HEADER)
+            .and_then(|v| v.to_str().ok());
+        let rewritten = match crate::room::rewrite_command(&body, token, true) {
+            Ok(text) => text,
+            Err(crate::room::RewriteError::Unauthorized) => {
+                return (
+                    StatusCode::UNAUTHORIZED,
+                    Json(serde_json::json!({"ok": false, "error": "room token needed"})),
+                )
+                    .into_response();
+            }
+            Err(crate::room::RewriteError::HostOnly) => {
+                return (
+                    StatusCode::FORBIDDEN,
+                    Json(serde_json::json!({"ok": false, "error": "host only"})),
+                )
+                    .into_response();
+            }
+        };
+        let mut sim = s.sim.lock().await;
+        let outcome = sim.apply_command_json_reported(&rewritten);
+        let status = if outcome.applied {
+            StatusCode::OK
+        } else {
+            StatusCode::BAD_REQUEST
+        };
+        return (status, Json(outcome)).into_response();
     }
     let mut sim = s.sim.lock().await;
     let outcome = sim.apply_command_json_reported(&body);

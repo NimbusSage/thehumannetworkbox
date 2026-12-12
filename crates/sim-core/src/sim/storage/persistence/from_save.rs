@@ -221,6 +221,7 @@ impl Simulation {
             pending_learning: Vec::new(),
             choosing_tribes: None,
             focus_points: state.focus_points,
+            network: state.network,
             lineage_strategies: state.lineage_strategies,
             lineage_strategy_objectives: state.lineage_strategy_objectives,
             lineage_strategy_history: state.lineage_strategy_history.into_iter().collect(),

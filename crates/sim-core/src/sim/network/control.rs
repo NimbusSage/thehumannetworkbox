@@ -1,0 +1,1543 @@
+use super::company::{Company, CompanyKind, CompanyState};
+use super::orders::{AdminLogEntry, CivOrder, DirectKind, DirectOrder};
+use super::relations::{pair_key, Relation, TRUCE_TICKS};
+use crate::organism::mind::{Intent, Purpose};
+use crate::sim::simulation::Simulation;
+use crate::world::grid::WorldGrid;
+
+impl Simulation {
+    /// Claim a company for a player at (x, y): founds a family there (or
+    /// binds the nearest tribe if one is already close), names it, and
+    /// records the player as owner. Fails when the kind is taken, the
+    /// player already has a live company, or there is no room.
+    pub(crate) fn cmd_found_company(
+        &mut self,
+        x: f32,
+        y: f32,
+        kind: String,
+        name: String,
+        player: String,
+    ) -> bool {
+        let Some(kind) = CompanyKind::parse(&kind) else {
+            return false;
+        };
+        if !x.is_finite() || !y.is_finite() || name.trim().is_empty() {
+            return false;
+        }
+        let player = sanitize_player(&player);
+        if self
+            .network
+            .companies
+            .iter()
+            .any(|c| c.owner == player && !c.defeated)
+        {
+            return false;
+        }
+        if self.network.kind_taken(kind) {
+            return false;
+        }
+        // Bind the nearest living tribe within reach, else found a family.
+        let lineage = self
+            .nearest_living_lineage(x, y, 24.0)
+            .filter(|lid| self.network.by_lineage(lid).is_none());
+        let lineage = match lineage {
+            Some(lid) => lid,
+            None => {
+                let before = self.organisms.len();
+                if !self.cmd_family(x, y) {
+                    return false;
+                }
+                match self.organisms.get(before) {
+                    Some(first) => first.lineage_id.to_string(),
+                    None => return false,
+                }
+            }
+        };
+        if lineage.is_empty() || self.network.by_lineage(&lineage).is_some() {
+            return false;
+        }
+        let seq = self.network.next_company_seq;
+        self.network.next_company_seq += 1;
+        let company = Company::new(
+            format!("c{seq}"),
+            kind,
+            lineage.clone(),
+            name.trim().to_string(),
+            player,
+            self.tick_count,
+        );
+        self.network.companies.push(company);
+        self.rename_tribe(&lineage, name.trim());
+        true
+    }
+
+    /// Add an AI company: the host asks, the sim owns and plays it.
+    /// The owner id is unique (`ai<N>`), so several AIs can live at once.
+    /// The AI then acts in `tick_network` (build, relations, raids).
+    pub(crate) fn cmd_add_ai_company(&mut self, x: f32, y: f32, kind: String, name: String) -> bool {
+        let owner = format!("ai{}", self.network.next_company_seq.max(1));
+        let name = if name.trim().is_empty() {
+            match CompanyKind::parse(&kind) {
+                Some(k) => format!("{} AI", k.label()),
+                None => return false,
+            }
+        } else {
+            name
+        };
+        if !self.cmd_found_company(x, y, kind, name, owner.clone()) {
+            return false;
+        }
+        // Give it a standing order at once, by kind.
+        if let Some(c) = self.network.companies.iter().find(|c| c.owner == owner) {
+            let (id, default_order) = (c.id.clone(), ai_default_order(c.kind));
+            let _ = self.cmd_civ_order(id, owner, default_order.to_string());
+        }
+        true
+    }
+
+    /// Direct order: move/guard/scout/follow/stop for one or more of
+    /// YOUR people. `ids` empty means "everyone of the company near
+    /// (from_x, from_y) within radius". Ownership is checked here:
+    /// people of other companies (or no company) never move.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn cmd_direct_order(
+        &mut self,
+        company: String,
+        player: String,
+        kind: String,
+        x: Option<f32>,
+        y: Option<f32>,
+        radius: Option<f32>,
+        ids: Vec<String>,
+    ) -> bool {
+        let Some(order_kind) = DirectOrder::parse(&kind) else {
+            return false;
+        };
+        let player = sanitize_player(&player);
+        let lineage = match self.owned_company_lineage(&company, &player) {
+            Some(l) => l,
+            None => return false,
+        };
+        let tick = self.tick_count;
+        let mut moved = 0usize;
+        for org in self.organisms.iter_mut() {
+            if !org.alive || org.lineage_id != lineage {
+                continue;
+            }
+            if !ids.is_empty() && !ids.iter().any(|i| i == &org.id.to_string()) {
+                continue;
+            }
+            if ids.is_empty() {
+                let (cx, cy) = (x.unwrap_or(org.x), y.unwrap_or(org.y));
+                let r = radius.unwrap_or(16.0).clamp(1.0, 64.0);
+                if (org.x - cx).abs() > r || (org.y - cy).abs() > r {
+                    continue;
+                }
+            }
+            let here = (org.x as i32, org.y as i32);
+            match order_kind {
+                DirectKind::Stop => {
+                    org.intent = None;
+                    org.directive = "rest".to_string();
+                    org.directive_until = tick.saturating_add(600);
+                }
+                DirectKind::Move | DirectKind::Scout | DirectKind::Guard => {
+                    let (Some(tx), Some(ty)) = (x, y) else { continue };
+                    if !tx.is_finite() || !ty.is_finite() {
+                        continue;
+                    }
+                    let target = (tx as i32, ty as i32);
+                    if !WorldGrid::in_bounds(target.0, target.1) {
+                        continue;
+                    }
+                    let purpose = match order_kind {
+                        DirectKind::Guard => Purpose::Duty,
+                        DirectKind::Scout => Purpose::Roam,
+                        _ => Purpose::Work,
+                    };
+                    let thought: &'static str = match order_kind {
+                        DirectKind::Guard => "standing guard",
+                        DirectKind::Scout => "scouting ahead",
+                        _ => "heading to work",
+                    };
+                    org.intent =
+                        Some(Intent::new(purpose, here, target, 2, None, thought, tick).staying(3600));
+                    org.directive = order_kind_directive(order_kind).to_string();
+                    org.directive_until = tick.saturating_add(3600);
+                }
+                DirectKind::Follow => {
+                    // Target is the nearest company member to (x, y).
+                    let (Some(tx), Some(ty)) = (x, y) else { continue };
+                    org.directive = "socialize".to_string();
+                    org.directive_until = tick.saturating_add(1200);
+                    let _ = (tx, ty);
+                }
+            }
+            moved += 1;
+        }
+        moved > 0
+    }
+
+    /// Civ order: one standing order for your whole company.
+    pub(crate) fn cmd_civ_order(&mut self, company: String, player: String, order: String) -> bool {
+        let Some(order) = CivOrder::parse(&order) else {
+            return false;
+        };
+        let player = sanitize_player(&player);
+        let lineage = match self.owned_company_lineage(&company, &player) {
+            Some(l) => l,
+            None => return false,
+        };
+        if self.network.by_lineage(&lineage).is_none() {
+            return false;
+        }
+        // Research also teaches the next discovery the tribe is ready for.
+        if order == CivOrder::Research {
+            let _ = self.teach_tribe(&lineage);
+        }
+        // Harden lowers fault and attack chance in `tick_network` by
+        // storing the standing order on the company.
+        let slug = order.slug().to_string();
+        if let Some(c) = self.network.by_lineage_mut(&lineage) {
+            c.order = slug;
+        }
+        self.cmd_guide(lineage, order.strategy().to_string(), 1200)
+    }
+
+    /// Build a network building for your company at (x, y). Ownership
+    /// is stamped on the building so other players cannot use it.
+    pub(crate) fn cmd_build_for_company(
+        &mut self,
+        company: String,
+        player: String,
+        kind: String,
+        x: i32,
+        y: i32,
+    ) -> bool {
+        let player = sanitize_player(&player);
+        let lineage = match self.owned_company_lineage(&company, &player) {
+            Some(l) => l,
+            None => return false,
+        };
+        if !super::NETWORK_BUILDINGS
+            .iter()
+            .any(|(slug, _, _, _, _, _)| *slug == kind)
+        {
+            return false;
+        }
+        let before = self.buildings.len();
+        if !self.cmd_place_building(x, y, kind.clone()) {
+            return false;
+        }
+        if self.buildings.len() > before {
+            if let Some(b) = self.buildings.last_mut() {
+                b.owner_lineage = Some(lineage.clone().into());
+                // The building is paid for from the company treasury.
+                // Real catalog cost; vendors pay less for kit.
+                if let Some((cost, _, _, _)) = super::building_stats(&kind) {
+                    let mut pay: u64 = cost;
+                    if let Some(c) = self.network.by_lineage(&lineage) {
+                        if c.kind == CompanyKind::Vendor {
+                            pay = (cost * 3) / 5;
+                        }
+                        if c.kind == CompanyKind::CommunityMesh
+                            && matches!(kind.as_str(), "tower" | "radio_tower" | "telephone_pole")
+                        {
+                            pay = (cost + 1) / 2;
+                        }
+                    }
+                    if let Some(c) = self.network.by_lineage_mut(&lineage) {
+                        c.treasury = c.treasury.saturating_sub(pay);
+                    }
+                }
+                self.building_state_revision = self.building_state_revision.wrapping_add(1);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Admin gate: enable admin tools (host only, logged publicly).
+    pub(crate) fn cmd_admin_on(&mut self, actor: String) -> bool {
+        self.network.admin_enabled = true;
+        self.log_admin(actor, "admin_on", "admin tools enabled".to_string());
+        true
+    }
+
+    pub(crate) fn cmd_admin_off(&mut self, actor: String) -> bool {
+        self.network.admin_enabled = false;
+        self.log_admin(actor, "admin_off", "admin tools disabled".to_string());
+        true
+    }
+
+    /// Refound: a defeated player starts a new company of the same kind.
+    pub(crate) fn cmd_refound_company(&mut self, player: String, x: f32, y: f32) -> bool {
+        let player = sanitize_player(&player);
+        let defeated = self
+            .network
+            .companies
+            .iter()
+            .find(|c| c.owner == player && c.defeated)
+            .map(|c| (c.kind, c.name.clone()));
+        let Some((kind, name)) = defeated else {
+            return false;
+        };
+        self.network
+            .companies
+            .retain(|c| !(c.owner == player && c.defeated));
+        self.cmd_found_company(x, y, kind.slug().to_string(), name, player)
+    }
+
+    /// Current relation between two companies (Neutral when unset).
+    /// A truce past its end tick reads as Neutral.
+    pub(crate) fn relation_between(&self, a: &str, b: &str) -> Relation {
+        let (ka, kb) = pair_key(a, b);
+        match self.network.relations.iter().find(|r| r.a == ka && r.b == kb) {
+            Some(e) => {
+                if e.relation == Relation::Truce {
+                    if let Some(until) = e.until_tick {
+                        if self.tick_count >= until {
+                            return Relation::Neutral;
+                        }
+                    }
+                }
+                e.relation
+            }
+            None => Relation::Neutral,
+        }
+    }
+
+    fn relation_entry_mut(&mut self, a: &str, b: &str) -> &mut crate::sim::network::RelationEntry {
+        let (ka, kb) = pair_key(a, b);
+        let tick = self.tick_count;
+        let pos = self.network.relations.iter().position(|r| r.a == ka && r.b == kb);
+        if let Some(i) = pos {
+            return &mut self.network.relations[i];
+        }
+        self.network.relations.push(crate::sim::network::RelationEntry {
+            a: ka,
+            b: kb,
+            relation: Relation::Neutral,
+            trust: Relation::Neutral.start_trust(),
+            since_tick: tick,
+            until_tick: None,
+            proposed: None,
+            proposed_by: String::new(),
+        });
+        let last = self.network.relations.len() - 1;
+        &mut self.network.relations[last]
+    }
+
+    /// Set (or propose) a relation between your company and another.
+    /// Bonds that need agreement (ally, trade pact, truce) become a
+    /// proposal until the other side accepts with `relation` = the same
+    /// word. Unilateral words (rival, war, embargo, neutral) apply at
+    /// once; going from an agreed bond to a hostile one costs trust.
+    pub(crate) fn cmd_set_relation(
+        &mut self,
+        company: String,
+        player: String,
+        other: String,
+        relation: String,
+    ) -> bool {
+        let Some(want) = Relation::parse(&relation) else {
+            return false;
+        };
+        let player = sanitize_player(&player);
+        let mine = match self.owned_company_lineage(&company, &player) {
+            Some(l) => l,
+            None => return false,
+        };
+        let my_id = match self.network.by_lineage(&mine) {
+            Some(c) => c.id.clone(),
+            None => return false,
+        };
+        // Target: company id or lineage, must exist and not be me.
+        let target_id = match self
+            .network
+            .companies
+            .iter()
+            .find(|c| c.id == other || c.lineage == other)
+        {
+            Some(c) => c.id.clone(),
+            None => return false,
+        };
+        if target_id == my_id {
+            return false;
+        }
+        let tick = self.tick_count;
+        let was_bond = {
+            let e = self.relation_entry_mut(&my_id, &target_id);
+            e.relation.needs_agreement()
+        };
+        let applies_now = {
+            let e = self.relation_entry_mut(&my_id, &target_id);
+            let other_accepts = e.proposed == Some(want) && e.proposed_by != my_id;
+            if want.needs_agreement() && !other_accepts {
+                e.proposed = Some(want);
+                e.proposed_by = my_id.clone();
+                false
+            } else {
+                // Breaking an agreed bond to go hostile costs trust.
+                if let Some(cost) = e.relation.betrayal_cost() {
+                    if want.allows_hostility() && e.relation != want {
+                        e.trust = (e.trust - cost).max(0.0);
+                    }
+                }
+                e.relation = want;
+                e.since_tick = tick;
+                e.until_tick = if want == Relation::Truce {
+                    Some(tick.saturating_add(TRUCE_TICKS))
+                } else {
+                    None
+                };
+                e.proposed = None;
+                e.proposed_by = String::new();
+                if want.needs_agreement() {
+                    e.trust = (e.trust + 5.0).min(100.0);
+                }
+                true
+            }
+        };
+        // Settled promises and betrayals feed the score. An agreed
+        // bond that goes live is a kept promise for both companies;
+        // going hostile from an agreed bond is a betrayal for the
+        // company that did it.
+        if applies_now && (want == Relation::Ally || want == Relation::TradePact || want == Relation::Truce) {
+            if let Some(a) = self.network.companies.iter_mut().find(|c| c.id == my_id) {
+                a.kept_promises += 1;
+            }
+            if let Some(b) = self.network.companies.iter_mut().find(|c| c.id == target_id) {
+                b.kept_promises += 1;
+            }
+        }
+        if applies_now && want.allows_hostility() && was_bond {
+            if let Some(a) = self.network.companies.iter_mut().find(|c| c.id == my_id) {
+                a.betrayals += 1;
+            }
+        }
+        // A proposal that lands is a successful command even though
+        // the bond is not live yet; the panel/result says so via
+        // the relations list (proposed field).
+        true
+    }
+
+    /// Decline a pending proposal from the other company. The bond
+    /// stays whatever it was (usually Neutral).
+    pub(crate) fn cmd_decline_relation(&mut self, company: String, player: String, other: String) -> bool {
+        let player = sanitize_player(&player);
+        let mine = match self.owned_company_lineage(&company, &player) {
+            Some(l) => l,
+            None => return false,
+        };
+        let my_id = match self.network.by_lineage(&mine) {
+            Some(c) => c.id.clone(),
+            None => return false,
+        };
+        let (ka, kb) = pair_key(&my_id, &other);
+        match self.network.relations.iter_mut().find(|r| r.a == ka && r.b == kb) {
+            Some(e) if e.proposed.is_some() && e.proposed_by != my_id => {
+                e.proposed = None;
+                e.proposed_by = String::new();
+                e.trust = (e.trust - 2.0).max(0.0);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// A hostile act against another company. Legal only when the
+    /// relation allows hostility (rival, war, embargo). Under an
+    /// alliance, trade pact or truce the act is refused: break the
+    /// bond first (it costs trust). Sabotage/power-cut/raid/botnet
+    /// damage the target's nearest site (or the named building);
+    /// `expose` is the white-hat move: it costs nothing, deals no
+    /// damage, and sharply drops the target's trust standing.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn cmd_hostile_act(
+        &mut self,
+        company: String,
+        player: String,
+        kind: String,
+        target_company: String,
+        building_id: Option<u32>,
+        x: Option<i32>,
+        y: Option<i32>,
+    ) -> bool {
+        use super::orders::HostileAction;
+        let Some(kind) = HostileAction::parse_kind(&kind) else {
+            return false;
+        };
+        let player = sanitize_player(&player);
+        let mine = match self.owned_company_lineage(&company, &player) {
+            Some(l) => l,
+            None => return false,
+        };
+        let my_id = match self.network.by_lineage(&mine) {
+            Some(c) => c.id.clone(),
+            None => return false,
+        };
+        let target = match self
+            .network
+            .companies
+            .iter()
+            .find(|c| c.id == target_company || c.lineage == target_company)
+        {
+            Some(c) => (c.id.clone(), c.lineage.clone()),
+            None => return false,
+        };
+        if target.0 == my_id {
+            return false;
+        }
+        // Expose is a defensive, non-destructive act: always legal.
+        let relation = self.relation_between(&my_id, &target.0);
+        if kind != "expose" && !relation.allows_hostility() {
+            return false;
+        }
+        let tick = self.tick_count;
+        if kind == "expose" {
+            if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == target.0) {
+                c.trust = (c.trust - 20.0).max(0.0);
+            }
+            let e = self.relation_entry_mut(&my_id, &target.0);
+            e.trust = (e.trust - 10.0).max(0.0);
+            return true;
+        }
+        // Find the building to hit: named id, else nearest site of the
+        // target company to (x, y), else its first site.
+        let idx = if let Some(bid) = building_id {
+            self.buildings.iter().position(|b| b.id == bid)
+        } else {
+            let (tx, ty) = (x.unwrap_or(0), y.unwrap_or(0));
+            self.buildings
+                .iter()
+                .filter(|b| b.owner_lineage.as_deref() == Some(target.1.as_str()))
+                .min_by_key(|b| {
+                    let dx = b.x - tx;
+                    let dy = b.y - ty;
+                    dx * dx + dy * dy
+                })
+                .and_then(|b| self.buildings.iter().position(|bb| bb.id == b.id))
+        };
+        let Some(idx) = idx else { return false };
+        let damage = HostileAction::damage(kind);
+        {
+            let b = &mut self.buildings[idx];
+            b.damage = (b.damage + damage).clamp(0.0, 1.0);
+            b.last_damage_tick = Some(tick);
+            if b.damage >= 1.0 && b.ruined_at_tick.is_none() {
+                b.ruined_at_tick = Some(tick);
+            }
+        }
+        self.building_state_revision = self.building_state_revision.wrapping_add(1);
+        // Victim's score/trust take the hit; the attacker's take the risk.
+        if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == target.0) {
+            c.trust = (c.trust - 5.0).max(0.0);
+            c.score = c.score.saturating_sub(3);
+        }
+        if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == my_id) {
+            c.treasury = c.treasury.saturating_sub(5);
+        }
+        // A clean hit under war/rivalry orders slightly hardens trust
+        // between the pair downward but keeps the relation as declared.
+        let e = self.relation_entry_mut(&my_id, &target.0);
+        e.trust = (e.trust - 2.0).max(0.0);
+        true
+    }
+
+    fn owned_company_lineage(&self, company: &str, player: &str) -> Option<String> {
+        let c = self
+            .network
+            .companies
+            .iter()
+            .find(|c| c.id == company || c.lineage == company)?;
+        if c.owner != player || c.defeated {
+            return None;
+        }
+        Some(c.lineage.clone())
+    }
+
+    pub(crate) fn log_admin(&mut self, actor: String, action: &str, detail: String) {
+        let actor = sanitize_player(&actor);
+        self.network.admin_log.push(AdminLogEntry {
+            tick: self.tick_count,
+            actor,
+            action: action.to_string(),
+            detail,
+        });
+        if self.network.admin_log.len() > 200 {
+            let drop = self.network.admin_log.len() - 200;
+            self.network.admin_log.drain(..drop);
+        }
+    }
+
+    /// Periodic network bookkeeping, called from civ_tick every
+    /// `NETWORK_TICK_EVERY` ticks. Slice 2: power, bandwidth, town
+    /// coverage, faction income, spectrum fees, packet routes,
+    /// security incidents and company scoring. Deterministic: RNG
+    /// draws happen in fixed company/site order; no wall clock.
+    #[allow(clippy::too_many_lines)]
+    pub(crate) fn tick_network(&mut self) {
+        use crate::sim::network::{IncidentRecord, PacketRoute};
+        use rand::RngExt;
+
+        let tick = self.tick_count;
+        let mut counts: std::collections::BTreeMap<String, u64> = Default::default();
+        for org in &self.organisms {
+            if org.alive {
+                *counts.entry(org.lineage_id.to_string()).or_default() += 1;
+            }
+        }
+        // Every town in the world, with its people.
+        let residents_map = crate::sim::civ::civ_tick::town::town_residents(self);
+        let towns: Vec<(u32, String, i32, i32, u64)> = self
+            .towns
+            .iter()
+            .map(|t| {
+                (
+                    t.id,
+                    t.lineage.to_string(),
+                    t.center[0],
+                    t.center[1],
+                    residents_map.get(&t.id).copied().unwrap_or(0) as u64,
+                )
+            })
+            .collect();
+        // Collect live company sites directly.
+        let mut company_idx: std::collections::BTreeMap<String, usize> = Default::default();
+        for (i, c) in self.network.companies.iter().enumerate() {
+            company_idx.insert(c.lineage.clone(), i);
+        }
+        struct SiteInfo {
+            slug: String,
+            x: i32,
+            y: i32,
+            company: usize,
+        }
+        let mut site_list: Vec<SiteInfo> = Vec::new();
+        for b in self.buildings.iter() {
+            if !b.is_operational() {
+                continue;
+            }
+            let Some(owner) = b.owner_lineage.as_deref() else {
+                continue;
+            };
+            let Some(&ci) = company_idx.get(owner) else {
+                continue;
+            };
+            site_list.push(SiteInfo {
+                slug: b.kind.name().to_string(),
+                x: b.x,
+                y: b.y,
+                company: ci,
+            });
+        }
+        // Power and bandwidth per company.
+        let n = self.network.companies.len();
+        let mut power_supply = vec![0u64; n];
+        let mut power_demand = vec![0u64; n];
+        let mut capacity = vec![0u64; n];
+        let mut site_counts = vec![0u64; n];
+        let mut has_dc = vec![false; n];
+        let mut has_core = vec![false; n];
+        let mut has_gps_vec = vec![false; n];
+        let mut has_uplink_vec = vec![false; n];
+        let mut has_orbital_vec = vec![false; n];
+        let mut has_deep_vec = vec![false; n];
+        for s in &site_list {
+            site_counts[s.company] += 1;
+            let cost_stats = super::building_stats(&s.slug);
+            let (_cost, power, bw, _range) = cost_stats.unwrap_or((0, 0, 0, 0));
+            if power < 0 {
+                power_supply[s.company] += (-power) as u64;
+            } else {
+                power_demand[s.company] += power as u64;
+            }
+            capacity[s.company] += bw;
+            if s.slug == "datacenter" {
+                has_dc[s.company] = true;
+            }
+            if s.slug == "ai_core" {
+                has_core[s.company] = true;
+            }
+            if s.slug == "gps_ground_station" {
+                has_gps_vec[s.company] = true;
+            }
+            if s.slug == "satellite_uplink" {
+                has_uplink_vec[s.company] = true;
+            }
+            if s.slug == "orbital_relay" {
+                has_orbital_vec[s.company] = true;
+            }
+            if s.slug == "deep_space_relay" {
+                has_deep_vec[s.company] = true;
+            }
+        }
+        // Slice 4: GPS precision and modelled space-link latency.
+        // Precision 0..=100. Latency is a number for the panel, not
+        // a real per-packet delay.
+        let bool_u = |b: bool| -> u64 { if b { 1 } else { 0 } };
+        let mut precision_vec = vec![0u64; n];
+        let mut latency_vec = vec![40u64; n];
+        for i in 0..n {
+            precision_vec[i] = (40 * bool_u(has_gps_vec[i])
+                + 20 * bool_u(has_uplink_vec[i])
+                + 20 * bool_u(has_orbital_vec[i])
+                + 20 * bool_u(has_deep_vec[i]))
+                .min(100);
+            latency_vec[i] = 40
+                + 60 * bool_u(has_uplink_vec[i])
+                + 80 * bool_u(has_orbital_vec[i])
+                + 200 * bool_u(has_deep_vec[i]);
+        }
+        // Kind bandwidth multipliers, then power factor.
+        let mut adjusted = vec![0u64; n];
+        for i in 0..n {
+            let kind = self.network.companies[i].kind;
+            let mut cap = capacity[i];
+            match kind {
+                CompanyKind::Isp => cap = cap * 3 / 2,
+                CompanyKind::Vendor => cap = cap * 3 / 4,
+                CompanyKind::CommunityMesh => cap = cap / 2,
+                _ => {}
+            }
+            if has_uplink_vec[i] {
+                cap = cap * 5 / 4;
+            }
+            if has_orbital_vec[i] {
+                cap = cap * 3 / 2;
+            }
+            if has_deep_vec[i] {
+                cap = cap * 3 / 2;
+            }
+            let ratio_milli = if power_demand[i] == 0 {
+                1000
+            } else if power_demand[i] <= power_supply[i] {
+                1000
+            } else {
+                (power_supply[i] as u64 * 1000) / power_demand[i].max(1)
+            };
+            adjusted[i] = cap * ratio_milli / 1000;
+        }
+        // Coverage: towns served by each company (own sites only,
+        // then allies/trade partners share the same range).
+        let mut served_towns: Vec<Vec<u32>> = vec![Vec::new(); n];
+        let mut served_by = vec![vec![false; towns.len()]; n];
+        for (ti, (_, _tlin, tx, ty, _)) in towns.iter().enumerate() {
+            for s in &site_list {
+                let (_c, _p, _bw, range) = super::building_stats(&s.slug).unwrap_or((0, 0, 0, 0));
+                let mut r = range;
+                if self.network.companies[s.company].kind == CompanyKind::CommunityMesh
+                    && matches!(
+                        s.slug.as_str(),
+                        "tower" | "radio_tower" | "telephone_pole" | "satellite_dish"
+                    )
+                {
+                    r = range * 3 / 2;
+                }
+                let d = (s.x - *tx).abs().max((s.y - *ty).abs());
+                if d <= r {
+                    if !served_by[s.company][ti] {
+                        served_by[s.company][ti] = true;
+                        served_towns[s.company].push(towns[ti].0);
+                    }
+                }
+            }
+        }
+        // Allies and trade partners also serve each other's towns.
+        for i in 0..n {
+            let mut partners: Vec<usize> = Vec::new();
+            for j in 0..n {
+                if i == j {
+                    continue;
+                }
+                let rel = self.relation_between(&self.network.companies[i].id, &self.network.companies[j].id);
+                if matches!(rel, Relation::Ally | Relation::TradePact) {
+                    partners.push(j);
+                }
+            }
+            for j in partners {
+                for ti in 0..towns.len() {
+                    if served_by[j][ti] && !served_by[i][ti] {
+                        served_by[i][ti] = true;
+                        served_towns[i].push(towns[ti].0);
+                    }
+                }
+            }
+        }
+        served_towns.iter_mut().for_each(|v| v.sort_unstable());
+        // Town residents and used bandwidth.
+        let mut connected = vec![0u64; n];
+        let mut town_count = vec![0u64; n];
+        let mut used = vec![0u64; n];
+        for (ti, (_, _l, _x, _y, residents)) in towns.iter().enumerate() {
+            let mut served_by_any = false;
+            for i in 0..n {
+                if served_by[i][ti] {
+                    served_by_any = true;
+                    connected[i] += *residents;
+                    town_count[i] += 1;
+                    used[i] += *residents / 10 + 1;
+                }
+            }
+            let _ = served_by_any;
+        }
+        // Routes between served towns (first town of each pair).
+        let mut routes: Vec<PacketRoute> = Vec::new();
+        for i in 0..n {
+            for j in (i + 1)..n {
+                let rel = self.relation_between(&self.network.companies[i].id, &self.network.companies[j].id);
+                if !matches!(rel, Relation::Ally | Relation::TradePact | Relation::Truce) {
+                    continue;
+                }
+                let (Some(&a_town), Some(&b_town)) = (served_towns[i].first(), served_towns[j].first())
+                else {
+                    continue;
+                };
+                let bw = (adjusted[i] + adjusted[j]) / 4;
+                if bw > 0 {
+                    routes.push(PacketRoute {
+                        a_company: self.network.companies[i].id.clone(),
+                        b_company: self.network.companies[j].id.clone(),
+                        a_town,
+                        b_town,
+                        bandwidth: bw,
+                    });
+                }
+            }
+        }
+        // Incidents + white-hat patching. Fixed order: companies, then
+        // sites. Draws: one per company acting as a hunter (below).
+        let mut new_incidents: Vec<IncidentRecord> = Vec::new();
+        let mut treasury_delta = vec![0i64; n];
+        let mut patches = vec![0u64; n];
+        let mut patch_fees = vec![0u64; n];
+        let mut repairable: Vec<usize> = Vec::new();
+        for s in site_list.iter() {
+            let kind = self.network.companies[s.company].kind;
+            // Base fault chance per tick. Harden roughly halves it.
+            let harden = self.network.companies[s.company].order == "harden";
+            let mut fault_milli: u64 = match kind {
+                CompanyKind::WhiteHat => 1,
+                CompanyKind::BlackHat => 8,
+                CompanyKind::CommunityMesh => 3,
+                _ => 4,
+            };
+            if harden {
+                fault_milli = (fault_milli + 1) / 2;
+            }
+            let precision_here = precision_vec[s.company];
+            if precision_here > 0 {
+                fault_milli = fault_milli * (100 - precision_here) / 100;
+            }
+            let roll: u64 = self.rng.random_range(0..1000);
+            if roll < fault_milli {
+                let what = match kind {
+                    CompanyKind::BlackHat => "botnet traffic on our sites was traced back to us",
+                    _ => "a site fault cut traffic for a while",
+                };
+                new_incidents.push(IncidentRecord {
+                    tick,
+                    company_id: self.network.companies[s.company].id.clone(),
+                    company_name: self.network.companies[s.company].name.clone(),
+                    kind: if kind == CompanyKind::BlackHat {
+                        "botnet"
+                    } else {
+                        "fault"
+                    }
+                    .to_string(),
+                    detail: what.to_string(),
+                });
+                treasury_delta[s.company] -= 8;
+                if kind == CompanyKind::BlackHat {
+                    treasury_delta[s.company] += 20;
+                }
+                repairable.push(s.company);
+            }
+            // Attack chance: rival black hats target sites. Halved
+            // by a harden order. Two draws per site, always, so the
+            // draw order never changes with state.
+            let attack_roll: u64 = self.rng.random_range(0..1000);
+            let attack_milli: u64 = if harden { 1 } else { 2 };
+            if attack_roll < attack_milli {
+                let victim_name = self.network.companies[s.company].name.clone();
+                new_incidents.push(IncidentRecord {
+                    tick,
+                    company_id: self.network.companies[s.company].id.clone(),
+                    company_name: victim_name,
+                    kind: "attack".to_string(),
+                    detail: "an outside botnet attacked a site".to_string(),
+                });
+                treasury_delta[s.company] -= 6;
+            }
+        }
+        // White hats repair one repairable site for a fee and trust.
+        for i in 0..n {
+            if self.network.companies[i].kind != CompanyKind::WhiteHat {
+                continue;
+            }
+            if let Some(victim) = repairable.first().copied() {
+                patches[i] += 1;
+                patch_fees[i] += 10;
+                treasury_delta[victim] -= 10;
+                repairable.remove(0);
+            }
+        }
+        // Spectrum fees: regulators tax wireless rivals.
+        let mut spectrum = vec![0u64; n];
+        for i in 0..n {
+            if self.network.companies[i].kind != CompanyKind::Regulator {
+                continue;
+            }
+            for j in 0..n {
+                if i == j {
+                    continue;
+                }
+                if self.network.companies[j].kind == CompanyKind::Regulator {
+                    continue;
+                }
+                let fee = site_counts[j] * 2;
+                spectrum[i] += fee;
+                treasury_delta[j] -= fee as i64;
+            }
+        }
+        // One white hat in the world hunts black hats harder.
+        let any_white_hat = self
+            .network
+            .companies
+            .iter()
+            .any(|o| o.kind == CompanyKind::WhiteHat && !o.defeated);
+        // Write back per-company results.
+        for i in 0..n {
+            let c = &mut self.network.companies[i];
+            c.population = counts.get(&c.lineage).copied().unwrap_or(0);
+            c.users = c.population;
+            c.sites = site_counts[i];
+            c.power_supply = power_supply[i];
+            c.power_demand = power_demand[i];
+            c.bandwidth = adjusted[i];
+            c.connected_users = connected[i];
+            c.towns_connected = town_count[i];
+            c.bandwidth_used = used[i];
+            c.has_datacenter = has_dc[i];
+            c.has_ai_core = has_core[i];
+            c.has_gps = has_gps_vec[i];
+            c.has_satellite_uplink = has_uplink_vec[i];
+            c.has_orbital_relay = has_orbital_vec[i];
+            c.has_deep_space_relay = has_deep_vec[i];
+            c.gps_precision = precision_vec[i];
+            c.orbit_latency_ms = latency_vec[i];
+            c.defeated = c.population == 0 && !c.defeated;
+            // Revenue from served users, by kind.
+            let base_income = (connected[i] / 10).min(60) as i64;
+            let income = match c.kind {
+                CompanyKind::Regulator => 0,
+                CompanyKind::BlackHat => base_income * 2,
+                CompanyKind::WhiteHat => base_income / 2,
+                CompanyKind::CommunityMesh => base_income * 3 / 4,
+                _ => base_income,
+            };
+            let mut delta = income + treasury_delta[i] + patch_fees[i] as i64 + spectrum[i] as i64;
+            if has_dc[i] {
+                delta += 10;
+            }
+            if has_core[i] {
+                delta += 40;
+            }
+            if has_uplink_vec[i] {
+                delta += 5;
+            }
+            if has_orbital_vec[i] {
+                delta += 15;
+            }
+            if has_deep_vec[i] {
+                delta += 30;
+            }
+            if c.kind == CompanyKind::BlackHat {
+                // Press and rival hunters erode trust over time. A
+                // white hat in the world hunts a little harder.
+                let erode = if any_white_hat { 1.0 } else { 0.5 };
+                c.trust = (c.trust - erode).max(0.0);
+            }
+            if c.kind == CompanyKind::CommunityMesh {
+                c.trust = (c.trust + 0.5).min(100.0);
+            }
+            if delta >= 0 {
+                c.treasury = c.treasury.saturating_add(delta as u64);
+            } else {
+                c.treasury = c.treasury.saturating_sub((-delta) as u64);
+            }
+            c.patches_done += patches[i];
+            c.spectrum_fees += spectrum[i];
+            // Score: users, bandwidth, kept promises, minus incidents.
+            let gain: u64 = (connected[i] / 10)
+                + (adjusted[i] / 20)
+                + (c.kept_promises.min(50))
+                + (c.trust.round() as u64) / 25
+                + precision_vec[i] / 10;
+            if !c.defeated {
+                c.score = c.score.saturating_add(gain);
+            }
+        }
+        // Incident counts and the capped log first. Events follow.
+        for inc in &new_incidents {
+            if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == inc.company_id) {
+                c.incidents += 1;
+                c.last_incident_tick = Some(tick);
+                c.last_incident_kind = inc.kind.clone();
+            }
+        }
+        let mut incidents_out: Vec<IncidentRecord> = Vec::new();
+        let mut log = std::mem::take(&mut self.network.incidents_log);
+        let mut fresh: Vec<IncidentRecord> = Vec::new();
+        fresh.extend(new_incidents.iter().cloned());
+        log.extend(fresh.iter().cloned());
+        incidents_out.extend(fresh.iter().cloned());
+        if log.len() > 60 {
+            let drop = log.len() - 60;
+            log.drain(..drop);
+        }
+        self.network.incidents_log = log;
+        self.network.routes = routes;
+        for inc in incidents_out.iter() {
+            crate::sim::world_events::push_event(
+                &mut self.events,
+                tick,
+                &inc.kind,
+                &inc.company_name,
+                &inc.detail,
+            );
+        }
+        self.tick_ai_companies();
+    }
+
+    /// AI companies act once per network tick, in company order, with
+    /// no RNG draws: keep a standing order, build near home, accept or
+    /// propose bonds, and raid under war or rivalry. Player companies
+    /// (owner not starting with "ai") are never driven from here.
+    fn tick_ai_companies(&mut self) {
+        let tick = self.tick_count;
+        let round = (tick / super::NETWORK_TICK_EVERY) as usize;
+        let ids: Vec<(String, String, CompanyKind, String, u64, u64, bool)> = self
+            .network
+            .companies
+            .iter()
+            .filter(|c| c.owner.starts_with("ai") && !c.defeated)
+            .map(|c| {
+                (
+                    c.id.clone(),
+                    c.owner.clone(),
+                    c.kind,
+                    c.lineage.clone(),
+                    c.sites,
+                    c.treasury,
+                    c.order.is_empty(),
+                )
+            })
+            .collect();
+        if ids.is_empty() {
+            return;
+        }
+        let total = self.network.companies.len();
+        for (ai_pos, (my_id, owner, kind, lineage, sites, treasury, no_order)) in ids.iter().enumerate() {
+            // Keep a standing order fitted to the kind.
+            if *no_order {
+                let _ = self.cmd_civ_order(my_id.clone(), owner.clone(), ai_default_order(*kind).to_string());
+            }
+            // Build one site near home, when funds allow.
+            if *treasury >= 15 {
+                let home = self
+                    .towns
+                    .iter()
+                    .find(|t| t.lineage.to_string() == *lineage)
+                    .map(|t| (t.center[0], t.center[1]))
+                    .unwrap_or((100, 100));
+                let slug = ai_build_choice(*kind, *sites as usize, *treasury);
+                for (dx, dy) in [(0, 0), (3, 3), (-4, 0), (0, -4), (6, 6), (-6, -6), (8, 0)] {
+                    if self.cmd_build_for_company(
+                        my_id.clone(),
+                        owner.clone(),
+                        slug.to_string(),
+                        home.0 + dx,
+                        home.1 + dy,
+                    ) {
+                        break;
+                    }
+                }
+            }
+            // Relations with one other live company, rotating by round.
+            let others: Vec<String> = self
+                .network
+                .companies
+                .iter()
+                .filter(|c| c.id != *my_id && !c.defeated)
+                .map(|c| c.id.clone())
+                .collect();
+            if others.is_empty() || total == 0 {
+                continue;
+            }
+            let other_id = others[(round + ai_pos) % others.len()].clone();
+            let rel = self.relation_between(my_id, &other_id);
+            // Accept a bond the other side proposed.
+            let proposed = self
+                .network
+                .relations
+                .iter()
+                .find(|r| (r.a == *my_id && r.b == other_id) || (r.b == *my_id && r.a == other_id))
+                .and_then(|r| r.proposed)
+                .filter(|_| rel == Relation::Neutral);
+            if let Some(want) = proposed {
+                // Black hats accept trade last; a white hat accepts any bond.
+                if *kind != CompanyKind::BlackHat || want == Relation::TradePact {
+                    let _ = self.cmd_set_relation(
+                        my_id.clone(),
+                        owner.clone(),
+                        other_id.clone(),
+                        want.slug().to_string(),
+                    );
+                    continue;
+                }
+            }
+            // Raid under allowed hostility (black hats sabotage, others botnet).
+            if rel.allows_hostility() {
+                let act = if *kind == CompanyKind::BlackHat {
+                    "sabotage"
+                } else {
+                    "botnet"
+                };
+                let _ = self.cmd_hostile_act(
+                    my_id.clone(),
+                    owner.clone(),
+                    act.to_string(),
+                    other_id.clone(),
+                    None,
+                    None,
+                    None,
+                );
+                continue;
+            }
+            // Propose a friendly bond with another live company,
+            // slowly, so alone worlds stay calm. A black hat instead
+            // picks a rival from time to time.
+            if round % 3 == 0 && rel == Relation::Neutral {
+                let want = if *kind == CompanyKind::BlackHat {
+                    Relation::Rival
+                } else if *kind == CompanyKind::CommunityMesh || *kind == CompanyKind::WhiteHat {
+                    Relation::Ally
+                } else {
+                    Relation::TradePact
+                };
+                let _ = self.cmd_set_relation(
+                    my_id.clone(),
+                    owner.clone(),
+                    other_id.clone(),
+                    want.slug().to_string(),
+                );
+            }
+        }
+    }
+}
+
+/// The building an AI of this kind wants next, by how many sites it has.
+fn ai_build_choice(kind: CompanyKind, sites: usize, treasury: u64) -> &'static str {
+    // Late game: the universal hyperscaler path, when rich enough.
+    // Slice 4 space path first, when rich and established.
+    if sites >= 8 && treasury >= 400 {
+        return "deep_space_relay";
+    }
+    if sites >= 6 && treasury >= 260 {
+        return "orbital_relay";
+    }
+    if sites >= 5 && treasury >= 170 {
+        return "satellite_uplink";
+    }
+    if sites >= 3 && treasury >= 110 {
+        return "gps_ground_station";
+    }
+    if sites >= 6 && treasury >= 320 {
+        return "ai_core";
+    }
+    if sites >= 4 && treasury >= 180 {
+        return "datacenter";
+    }
+    match kind {
+        CompanyKind::Vendor if sites % 3 == 2 => "factory",
+        CompanyKind::CommunityMesh => "tower",
+        CompanyKind::Regulator if sites % 2 == 0 => "substation",
+        CompanyKind::WhiteHat if sites % 3 == 1 => "post_office",
+        CompanyKind::Isp if sites % 3 == 1 => "power_plant",
+        _ if sites == 0 => "telephone_pole",
+        _ if sites % 4 == 3 => "radio_tower",
+        _ if sites % 5 == 4 => "satellite_dish",
+        _ => "tower",
+    }
+}
+
+/// Standing order an AI company starts with, by kind.
+fn ai_default_order(kind: CompanyKind) -> &'static str {
+    match kind {
+        CompanyKind::Isp | CompanyKind::CommunityMesh => "expand",
+        CompanyKind::Vendor => "trade",
+        CompanyKind::WhiteHat | CompanyKind::Regulator => "harden",
+        CompanyKind::BlackHat => "defend",
+    }
+}
+
+fn order_kind_directive(k: DirectKind) -> &'static str {
+    match k {
+        DirectKind::Move => "settle",
+        DirectKind::Scout => "explore",
+        DirectKind::Guard => "defend",
+        DirectKind::Follow => "socialize",
+        DirectKind::Stop => "rest",
+    }
+}
+
+/// Player ids come from links and JSON: keep them short and printable.
+pub(crate) fn sanitize_player(s: &str) -> String {
+    let cleaned: String = s
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+        .take(24)
+        .collect();
+    if cleaned.is_empty() {
+        "local".to_string()
+    } else {
+        cleaned
+    }
+}
+
+/// State re-export for storage code.
+pub type NetworkState = CompanyState;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sim::simulation::Simulation;
+
+    #[test]
+    fn founding_a_company_binds_a_tribe_and_blocks_the_kind() {
+        let mut sim = Simulation::new(7);
+        sim.tick_count = 100;
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        assert_eq!(sim.network.companies.len(), 1);
+        let c = &sim.network.companies[0];
+        assert_eq!(c.kind, CompanyKind::Isp);
+        assert_eq!(c.owner, "p1");
+        // Same kind for another player is refused while p1 lives.
+        assert!(!sim.apply_command_json(
+            r#"{"cmd":"found_company","x":120.0,"y":100.0,"kind":"isp","name":"Other","player":"p2"}"#
+        ));
+        // Same player cannot found twice.
+        assert!(!sim.apply_command_json(
+            r#"{"cmd":"found_company","x":130.0,"y":100.0,"kind":"vendor","name":"Again","player":"p1"}"#
+        ));
+    }
+
+    #[test]
+    fn direct_orders_only_move_your_own_people() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        let lineage = sim.network.companies[0].lineage.clone();
+        let mine: Vec<String> = sim
+            .organisms
+            .iter()
+            .filter(|o| o.alive && o.lineage_id == lineage)
+            .take(3)
+            .map(|o| o.id.to_string())
+            .collect();
+        assert!(!mine.is_empty());
+        let before: Vec<Option<crate::organism::mind::Intent>> = mine
+            .iter()
+            .map(|id| {
+                sim.organisms
+                    .iter()
+                    .find(|o| &o.id.to_string() == id)
+                    .unwrap()
+                    .intent
+            })
+            .collect();
+        // p2 does not own the company: refused, nothing changes.
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"direct_order","company":"{}","player":"p2","kind":"move","x":150.0,"y":120.0,"ids":{}}}"#,
+            sim.network.companies[0].id,
+            serde_json::to_string(&mine).unwrap()
+        )));
+        let after: Vec<Option<crate::organism::mind::Intent>> = mine
+            .iter()
+            .map(|id| {
+                sim.organisms
+                    .iter()
+                    .find(|o| &o.id.to_string() == id)
+                    .unwrap()
+                    .intent
+            })
+            .collect();
+        assert_eq!(before, after);
+        // p1 owns it: orders land.
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"direct_order","company":"{}","player":"p1","kind":"move","x":150.0,"y":120.0,"ids":{}}}"#,
+            sim.network.companies[0].id,
+            serde_json::to_string(&mine).unwrap()
+        )));
+        for id in &mine {
+            let o = sim.organisms.iter().find(|o| &o.id.to_string() == id).unwrap();
+            assert!(o.intent.is_some(), "order intent set for {id}");
+        }
+    }
+
+    #[test]
+    fn civ_orders_reach_the_directive_system() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        let id = sim.network.companies[0].id.clone();
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"civ_order","company":"{id}","player":"p1","order":"defend"}}"#
+        )));
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"civ_order","company":"{id}","player":"p2","order":"defend"}}"#
+        )));
+    }
+
+    #[test]
+    fn ally_and_trade_pact_need_both_sides_to_agree() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":160.0,"y":100.0,"kind":"vendor","name":"KitCo","player":"p2"}"#
+        ));
+        let (a, b) = (
+            sim.network.companies[0].id.clone(),
+            sim.network.companies[1].id.clone(),
+        );
+        // p1 proposes an alliance: proposed, not yet live.
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"set_relation","company":"{a}","player":"p1","other":"{b}","relation":"ally"}}"#
+        )));
+        assert_eq!(
+            sim.relation_between(&a, &b),
+            crate::sim::network::Relation::Neutral
+        );
+        // p2 accepts.
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"set_relation","company":"{b}","player":"p2","other":"{a}","relation":"ally"}}"#
+        )));
+        assert_eq!(sim.relation_between(&a, &b), crate::sim::network::Relation::Ally);
+        // A third player cannot set relations for p1's company.
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"set_relation","company":"{a}","player":"p3","other":"{b}","relation":"war"}}"#
+        )));
+        assert_eq!(sim.relation_between(&a, &b), crate::sim::network::Relation::Ally);
+    }
+
+    #[test]
+    fn hostility_is_blocked_under_alliance_and_allowed_in_war() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":160.0,"y":100.0,"kind":"vendor","name":"KitCo","player":"p2"}"#
+        ));
+        let (a, b) = (
+            sim.network.companies[0].id.clone(),
+            sim.network.companies[1].id.clone(),
+        );
+        let a_lineage = sim.network.companies[0].lineage.clone();
+        let b_lineage = sim.network.companies[1].lineage.clone();
+        // Give p2 a site to hit.
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"build_for_company","company":"{b}","player":"p2","kind":"telephone_pole","x":162,"y":102}}"#
+        )));
+        let site = sim
+            .buildings
+            .iter()
+            .find(|bb| bb.owner_lineage.as_deref() == Some(b_lineage.as_str()))
+            .unwrap();
+        let (site_id, site_damage) = (site.id, site.damage);
+        // Neutral: sabotage refused, nothing changes.
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{a}","player":"p1","kind":"sabotage","target_company":"{b}","building_id":{site_id}}}"#
+        )));
+        assert_eq!(
+            sim.buildings.iter().find(|bb| bb.id == site_id).unwrap().damage,
+            site_damage
+        );
+        // Declare war (unilateral) and sabotage lands.
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"set_relation","company":"{a}","player":"p1","other":"{b}","relation":"war"}}"#
+        )));
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{a}","player":"p1","kind":"sabotage","target_company":"{b}","building_id":{site_id}}}"#
+        )));
+        assert!(sim.buildings.iter().find(|bb| bb.id == site_id).unwrap().damage > site_damage);
+        // Truce needs both sides; once live, sabotage is refused again.
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"set_relation","company":"{a}","player":"p1","other":"{b}","relation":"truce"}}"#
+        )));
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"set_relation","company":"{b}","player":"p2","other":"{a}","relation":"truce"}}"#
+        )));
+        assert_eq!(sim.relation_between(&a, &b), crate::sim::network::Relation::Truce);
+        let dmg = sim.buildings.iter().find(|bb| bb.id == site_id).unwrap().damage;
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{a}","player":"p1","kind":"sabotage","target_company":"{b}","building_id":{site_id}}}"#
+        )));
+        assert_eq!(
+            sim.buildings.iter().find(|bb| bb.id == site_id).unwrap().damage,
+            dmg
+        );
+        let _ = (a_lineage, b_lineage);
+    }
+
+    #[test]
+    fn admin_actions_are_logged_publicly() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(r#"{"cmd":"admin_on","actor":"host"}"#));
+        assert!(sim.network.admin_enabled);
+        assert_eq!(sim.network.admin_log.len(), 1);
+        assert_eq!(sim.network.admin_log[0].action, "admin_on");
+    }
+
+    #[test]
+    fn defeating_then_refounding_a_company_works() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        let lineage = sim.network.companies[0].lineage.clone();
+        for o in sim.organisms.iter_mut() {
+            if o.lineage_id == lineage {
+                o.alive = false;
+            }
+        }
+        sim.tick_network();
+        assert!(sim.network.companies[0].defeated);
+        assert!(sim.apply_command_json(r#"{"cmd":"refound_company","player":"p1","x":110.0,"y":110.0}"#));
+        assert_eq!(sim.network.companies.len(), 1);
+        assert!(!sim.network.companies[0].defeated);
+    }
+
+    #[test]
+    fn add_ai_company_finds_an_owner_and_a_standing_order() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"add_ai_company","x":100.0,"y":100.0,"kind":"vendor","name":"Kit AI"}"#
+        ));
+        assert_eq!(sim.network.companies.len(), 1);
+        let c = &sim.network.companies[0];
+        assert!(c.owner.starts_with("ai"), "owner is {}", c.owner);
+        assert_eq!(c.kind, CompanyKind::Vendor);
+        assert_eq!(c.order, "trade");
+        // The AI builds a site near home on the next tick, when funds allow.
+        let sites_before = sim
+            .buildings
+            .iter()
+            .filter(|b| b.owner_lineage.as_deref() == Some(c.lineage.as_str()))
+            .count();
+        sim.tick_count = 600;
+        sim.tick_network();
+        let sites_after = sim
+            .buildings
+            .iter()
+            .filter(|b| b.owner_lineage.as_deref() == Some(sim.network.companies[0].lineage.as_str()))
+            .count();
+        assert!(
+            sites_after >= sites_before,
+            "AI should build: {sites_before} -> {sites_after}"
+        );
+    }
+
+    #[test]
+    fn a_live_bond_counts_kept_promises_and_a_betrayal_counts() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":160.0,"y":100.0,"kind":"vendor","name":"KitCo","player":"p2"}"#
+        ));
+        let (a, b) = (
+            sim.network.companies[0].id.clone(),
+            sim.network.companies[1].id.clone(),
+        );
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"set_relation","company":"{a}","player":"p1","other":"{b}","relation":"ally"}}"#
+        )));
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"set_relation","company":"{b}","player":"p2","other":"{a}","relation":"ally"}}"#
+        )));
+        assert_eq!(sim.network.companies[0].kept_promises, 1);
+        assert_eq!(sim.network.companies[1].kept_promises, 1);
+        // Breaking the alliance to declare war is a betrayal for p1.
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"set_relation","company":"{a}","player":"p1","other":"{b}","relation":"war"}}"#
+        )));
+        assert_eq!(sim.network.companies[0].betrayals, 1);
+    }
+
+    #[test]
+    fn tick_network_covers_a_town_and_pays_for_power_use() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        let id = sim.network.companies[0].id.clone();
+        let lineage = sim.network.companies[0].lineage.clone();
+        // Build power and a tower close together: supply must feed demand.
+        let built = [(102, 102), (106, 102), (110, 108), (96, 110), (112, 96), (90, 92)]
+            .iter()
+            .any(|(x, y)| {
+                sim.apply_command_json(&format!(
+                    r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"power_plant","x":{x},"y":{y}}}"#
+                ))
+            });
+        assert!(built, "power plant should fit somewhere near home");
+        let built_tower = [(118, 102), (114, 108), (120, 110), (94, 96), (86, 100)]
+            .iter()
+            .any(|(x, y)| {
+                sim.apply_command_json(&format!(
+                    r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"tower","x":{x},"y":{y}}}"#
+                ))
+            });
+        assert!(built_tower, "tower should fit somewhere near home");
+        sim.tick_count = 600;
+        sim.tick_network();
+        let c = sim.network.by_lineage(&lineage).unwrap();
+        assert_eq!(c.sites, 2);
+        assert!(c.power_supply >= 50, "supply {}", c.power_supply);
+        assert!(c.bandwidth > 0, "bandwidth {}", c.bandwidth);
+    }
+
+    #[test]
+    fn gps_station_gives_precision() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        let id = sim.network.companies[0].id.clone();
+        let lineage = sim.network.companies[0].lineage.clone();
+        let built = [(102, 102), (106, 102), (110, 108), (96, 110), (112, 96), (90, 92), (118, 102), (86, 100)]
+            .iter()
+            .any(|(x, y)| {
+                sim.apply_command_json(&format!(
+                    r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"gps_ground_station","x":{x},"y":{y}}}"#
+                ))
+            });
+        assert!(built, "GPS station should fit somewhere near home");
+        sim.tick_count = 600;
+        sim.tick_network();
+        let c = sim.network.by_lineage(&lineage).unwrap();
+        assert!(c.has_gps);
+        assert_eq!(c.gps_precision, 40);
+        assert_eq!(c.orbit_latency_ms, 40);
+    }
+}

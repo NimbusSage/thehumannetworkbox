@@ -64,6 +64,9 @@ pub fn tick_civ(sim: &mut Simulation, spatial: Option<&SpatialIndex>) {
         sim.history.record_wealth_gap(tick, gap);
     }
 
+    if tick > 0 && crate::sim::beat::falls(tick, crate::sim::network::NETWORK_TICK_EVERY) {
+        sim.tick_network();
+    }
     if crate::sim::beat::falls(tick, 60) {
         tick_age_stages(sim);
     }
@@ -263,19 +266,13 @@ pub fn tick_civ(sim: &mut Simulation, spatial: Option<&SpatialIndex>) {
 }
 
 fn era_index(name: &str) -> u32 {
-    match name {
-        "pre-stone" => 0,
-        "stone" => 1,
-        "bronze" => 2,
-        "iron" => 3,
-        "classical" => 4,
-        "medieval" => 5,
-        "renaissance" => 6,
-        "industrial" => 7,
-        "modern" => 8,
-        "information" => 9,
-        _ => 10,
-    }
+    // Both the new network names (signal-fires, battery-wire, ...) and the
+    // old ones (pre-stone, stone, ...) resolve through Era::from_name, so
+    // furniture gates written with either vocabulary still compare right.
+    Era::from_name(name)
+        .and_then(|era| crate::sim::era::LADDER.iter().position(|e| *e == era))
+        .map(|i| i as u32)
+        .unwrap_or(10)
 }
 
 fn lineage_era(sim: &Simulation, lid: &str) -> Era {

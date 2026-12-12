@@ -5,6 +5,7 @@ pub mod command;
 pub mod config;
 pub mod cosmos;
 pub mod goals;
+pub mod network;
 pub mod par;
 pub mod seasons;
 pub mod simulation;

@@ -15,6 +15,17 @@ const SENT_OUTSIDE_THE_DOCK: &[(&str, &str)] = &[
     ("guide", "the tribe card"),
     ("composite", "mod actions"),
     ("set_world_mods", "the mods a world carries in its save"),
+    ("found_company", "the network command panel"),
+    ("direct_order", "the network command panel"),
+    ("civ_order", "the network command panel"),
+    ("build_for_company", "the network command panel"),
+    ("admin_on", "the network command panel"),
+    ("admin_off", "the network command panel"),
+    ("refound_company", "the network command panel"),
+    ("set_relation", "the network command panel"),
+    ("decline_relation", "the network command panel"),
+    ("hostile_act", "the network command panel"),
+    ("add_ai_company", "the network command panel"),
 ];
 
 fn dock_commands() -> Vec<Value> {

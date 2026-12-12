@@ -627,6 +627,97 @@ pub enum Command {
     Composite {
         steps: Vec<Command>,
     },
+    /// Found a player company of a kind at (x, y). Binds the nearest
+    /// tribe or founds a family there.
+    FoundCompany {
+        x: f32,
+        y: f32,
+        kind: String,
+        name: String,
+        #[serde(default)]
+        player: String,
+    },
+    /// Direct unit order for a company the player owns.
+    DirectOrder {
+        company: String,
+        player: String,
+        kind: String,
+        #[serde(default)]
+        x: Option<f32>,
+        #[serde(default)]
+        y: Option<f32>,
+        #[serde(default)]
+        radius: Option<f32>,
+        #[serde(default)]
+        ids: Vec<String>,
+    },
+    /// Standing civ order for a company the player owns.
+    CivOrder {
+        company: String,
+        player: String,
+        order: String,
+    },
+    /// Build a network building for a company at (x, y).
+    BuildForCompany {
+        company: String,
+        player: String,
+        kind: String,
+        x: i32,
+        y: i32,
+    },
+    /// Enable admin (god) tools. Logged publicly; host-only in the app.
+    AdminOn {
+        #[serde(default)]
+        actor: String,
+    },
+    /// Disable admin tools. Logged publicly.
+    AdminOff {
+        #[serde(default)]
+        actor: String,
+    },
+    /// Set or propose a relation to another company (ally, trade pact,
+    /// truce need the other side to accept; rival, war, embargo apply).
+    SetRelation {
+        company: String,
+        player: String,
+        other: String,
+        relation: String,
+    },
+    /// Decline a pending relation proposal from another company.
+    DeclineRelation {
+        company: String,
+        player: String,
+        other: String,
+    },
+    /// A hostile act against another company. Only legal when the
+    /// relation allows hostility (rival, war, embargo).
+    HostileAct {
+        company: String,
+        player: String,
+        kind: String,
+        target_company: String,
+        #[serde(default)]
+        building_id: Option<u32>,
+        #[serde(default)]
+        x: Option<i32>,
+        #[serde(default)]
+        y: Option<i32>,
+    },
+    /// Add an AI company of a kind at (x, y). The host adds solo rivals;
+    /// the sim owns and plays that company. Owner is "ai" plus a number
+    /// so several AIs can live at once.
+    AddAiCompany {
+        x: f32,
+        y: f32,
+        kind: String,
+        name: String,
+    },
+    /// A defeated player refounds a new company of the same kind.
+    RefoundCompany {
+        player: String,
+        x: f32,
+        y: f32,
+    },
     SetWorldMods {
         #[serde(default)]
         mods: Vec<world_mods::WorldMod>,

@@ -1,0 +1,651 @@
+import { useEffect, useState } from 'react'
+import type { WorldState } from '../../shared/types'
+import { sendSandboxCommand } from '../../simulation/commandBus'
+import { Modal } from '../modals/Modal'
+import { API_BASE } from '../../shared/config'
+import {
+  buildRoomLink,
+  clearRoomSession,
+  createRoom,
+  joinRoom,
+  readRoomSession,
+  roomLinkFromLocation,
+  type RoomSession,
+} from '../../simulation/room'
+
+/**
+ * The network command panel: found your company, give it standing
+ * orders, build network sites (data centres and hyperscale campuses
+ * included), and — as host/admin only — switch god tools on and off.
+ * Every order goes through the sim, which checks that you own the
+ * company and its people before anything moves.
+ *
+ * Local play uses player "local". A room link
+ * (`?room=CODE&host=host:port`) gives you your room player id
+ * (`p1`, `p2`, ...). The server rewrites `player` from your room
+ * token, so the panel only needs to show the company you own.
+ */
+
+const CIV_ORDERS: { slug: string; label: string }[] = [
+  { slug: 'expand', label: 'Expand coverage' },
+  { slug: 'defend', label: 'Defend sites' },
+  { slug: 'trade', label: 'Sell capacity' },
+  { slug: 'research', label: 'Research fast' },
+  { slug: 'harden', label: 'Harden security' },
+  { slug: 'explore', label: 'Scout' },
+  { slug: 'rest', label: 'Hold / rest' },
+]
+
+interface Props {
+  world: WorldState | null
+  onClose: () => void
+}
+
+export function NetworkCommandPanel({ world, onClose }: Props) {
+  const [session, setSession] = useState<RoomSession | null>(() => readRoomSession())
+  const PLAYER = session?.player ?? 'local'
+  const [linkPassword, setLinkPassword] = useState('')
+  const [joinPassword, setJoinPassword] = useState('')
+  const [joinCode, setJoinCode] = useState('')
+  const [needJoinPassword, setNeedJoinPassword] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const link = roomLinkFromLocation()
+  const defaultHost = API_BASE.replace(/^https?:\/\//, '')
+  const [hostInput, setHostInput] = useState(link?.host ?? defaultHost)
+  const shareLink = session ? buildRoomLink(session.code, session.host) : null
+
+  useEffect(() => {
+    // A friend link with no saved session: join once. If the room has
+    // a password, the server says so and we show the password box.
+    if (session || !link) return
+    let live = true
+    void joinRoom(link.code, link.host).then((result) => {
+      if (!live) return
+      if ('session' in result) setSession(result.session)
+      else setNeedJoinPassword(result.needsPassword === true)
+    })
+    return () => {
+      live = false
+    }
+    // Run once per panel open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const makeLink = async () => {
+    const result = await createRoom(hostInput.trim(), linkPassword.trim() || undefined)
+    if ('session' in result) {
+      window.location.href = buildRoomLink(result.session.code, result.session.host)
+    } else {
+      setStatus(result.error)
+    }
+  }
+
+  const joinByForm = async () => {
+    const code = joinCode.trim() || link?.code || ''
+    const host = hostInput.trim() || link?.host || defaultHost
+    const result = await joinRoom(code, host, joinPassword.trim() || undefined)
+    if ('session' in result) {
+      window.location.href = buildRoomLink(result.session.code, result.session.host)
+    } else {
+      setNeedJoinPassword(result.needsPassword === true)
+      setStatus(result.error)
+    }
+  }
+
+  const copyLink = async () => {
+    if (!shareLink) return
+    try {
+      await navigator.clipboard.writeText(shareLink)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  const leaveRoom = () => {
+    clearRoomSession()
+    window.location.href = window.location.href.split('?')[0] ?? '/'
+  }
+
+  const net = world?.network_companies
+  const mine = net?.companies.find((c) => c.owner === PLAYER && !c.defeated)
+  const defeatedMine = net?.companies.find((c) => c.owner === PLAYER && c.defeated)
+  const [kind, setKind] = useState('isp')
+  const [name, setName] = useState('')
+  const [buildKind, setBuildKind] = useState('datacenter')
+  const [status, setStatus] = useState<string | null>(null)
+
+  const center = () => {
+    const grid = world?.grid
+    return {
+      x: Math.floor((grid?.width ?? 400) / 2),
+      y: Math.floor((grid?.height ?? 200) / 2),
+    }
+  }
+
+  const found = async () => {
+    const c = center()
+    const ok = await sendSandboxCommand({
+      cmd: 'found_company',
+      x: c.x,
+      y: c.y,
+      kind,
+      name: name.trim() || 'My Network',
+      player: PLAYER,
+    })
+    setStatus(ok ? 'Company founded. It is yours now.' : 'Could not found: kind taken, or no room.')
+  }
+
+  const refound = async () => {
+    const c = center()
+    const ok = await sendSandboxCommand({ cmd: 'refound_company', player: PLAYER, x: c.x, y: c.y })
+    setStatus(ok ? 'New company founded.' : 'Could not refound here.')
+  }
+
+  const ships = net?.buildings ?? []
+  const [aiKind, setAiKind] = useState('vendor')
+  const [aiName, setAiName] = useState('')
+  const [aiOffset, setAiOffset] = useState(0)
+
+  const addAi = async () => {
+    const grid = world?.grid
+    const w = grid?.width ?? 400
+    const h = grid?.height ?? 200
+    const spots = [
+      { x: Math.floor(w * 0.3), y: Math.floor(h * 0.3) },
+      { x: Math.floor(w * 0.7), y: Math.floor(h * 0.35) },
+      { x: Math.floor(w * 0.35), y: Math.floor(h * 0.7) },
+      { x: Math.floor(w * 0.75), y: Math.floor(h * 0.7) },
+    ]
+    const spot = spots[aiOffset % spots.length]
+    const ok = await sendSandboxCommand({
+      cmd: 'add_ai_company',
+      x: spot.x,
+      y: spot.y,
+      kind: aiKind,
+      name: aiName.trim() || 'AI Net',
+    })
+    if (ok) setAiOffset((n) => n + 1)
+    setStatus(ok ? 'AI company added. It builds and makes proposals on its own.' : 'Could not add AI: kind taken, or no room.')
+  }
+  const build = async () => {
+    if (!mine) return
+    const c = center()
+    // Search a small ring for a free spot.
+    for (let r = 0; r < 24; r += 4) {
+      const ok = await sendSandboxCommand({
+        cmd: 'build_for_company',
+        company: mine.id,
+        player: PLAYER,
+        kind: buildKind,
+        x: c.x + r,
+        y: c.y + r,
+      })
+      if (ok) {
+        setStatus('Built.')
+        return
+      }
+    }
+    setStatus('No free spot near the centre.')
+  }
+
+  const others = (net?.companies ?? []).filter((c) => mine && c.id !== mine.id)
+  const relFor = (otherId: string) =>
+    (net?.relations ?? []).find(
+      (r) => (r.a === mine?.id && r.b === otherId) || (r.b === mine?.id && r.a === otherId),
+    )
+  const relationKinds = net?.relation_kinds ?? [
+    { slug: 'ally', label: 'Ally (both agree)', needs_agreement: true, allows_hostility: false },
+    { slug: 'trade_pact', label: 'Trade partner (both agree)', needs_agreement: true, allows_hostility: false },
+    { slug: 'truce', label: 'Truce', needs_agreement: true, allows_hostility: false },
+    { slug: 'rival', label: 'Rival', needs_agreement: false, allows_hostility: true },
+    { slug: 'war', label: 'At war', needs_agreement: false, allows_hostility: true },
+    { slug: 'embargo', label: 'Embargo', needs_agreement: false, allows_hostility: true },
+    { slug: 'neutral', label: 'Neutral', needs_agreement: false, allows_hostility: false },
+  ]
+
+  const setRelation = async (other: string, relation: string) => {
+    if (!mine) return
+    const ok = await sendSandboxCommand({
+      cmd: 'set_relation',
+      company: mine.id,
+      player: PLAYER,
+      other,
+      relation,
+    })
+    setStatus(
+      ok
+        ? relation === 'ally' || relation === 'trade_pact' || relation === 'truce'
+          ? 'Proposal sent (or accepted). The other side must agree too.'
+          : 'Relation set.'
+        : 'Could not set that relation.',
+    )
+  }
+
+  const declineRelation = async (other: string) => {
+    if (!mine) return
+    const ok = await sendSandboxCommand({
+      cmd: 'decline_relation',
+      company: mine.id,
+      player: PLAYER,
+      other,
+    })
+    setStatus(ok ? 'Proposal declined.' : 'Nothing to decline.')
+  }
+
+  const hostile = async (other: string, kind: 'sabotage' | 'botnet' | 'power_cut' | 'raid' | 'expose') => {
+    if (!mine) return
+    const c = center()
+    const ok = await sendSandboxCommand({
+      cmd: 'hostile_act',
+      company: mine.id,
+      player: PLAYER,
+      kind,
+      target_company: other,
+      x: c.x,
+      y: c.y,
+    })
+    setStatus(
+      ok
+        ? 'Done. Watch trust and score fall.'
+        : 'Refused. You need war, rivalry or embargo first (break an alliance first if you have one).',
+    )
+  }
+
+  return (
+    <Modal open onClose={onClose} title="Network command" className="network-modal">
+
+      {status ? <p className="network-status">{status}</p> : null}
+
+      <hr className="network-hr" />
+      <h4>Play with friends (room link)</h4>
+      {session ? (
+        <>
+          <p>
+            You are player <b>{session.player}</b> in room <b>{session.code}</b>
+            {session.host_role ? ' (host)' : ''} on {session.host}.
+          </p>
+          {shareLink ? (
+            <div className="network-row">
+              <input value={shareLink} readOnly size={44} onFocus={(e) => e.currentTarget.select()} />
+              <button type="button" onClick={copyLink}>
+                {copied ? 'Copied' : 'Copy link'}
+              </button>
+            </div>
+          ) : null}
+          <p className="network-note">
+            Send the link to a friend. They open it, pick a company, and play in the same world. The
+            host keeps god tools and adding AI companies.
+          </p>
+          <button type="button" onClick={leaveRoom}>
+            Leave room (back to local play)
+          </button>
+        </>
+      ) : link || needJoinPassword ? (
+        <>
+          <p>Join room <b>{link?.code ?? joinCode.trim().toUpperCase()}</b> on {link?.host ?? hostInput}.</p>
+          <div className="network-row">
+            <input
+              value={joinPassword}
+              onChange={(e) => setJoinPassword(e.target.value)}
+              placeholder="Room password (if any)"
+              type="password"
+              maxLength={64}
+            />
+            <button type="button" onClick={joinByForm}>
+              Join room
+            </button>
+          </div>
+          <p className="network-note">Wrong or missing password? Type it here and press Join room again.</p>
+        </>
+      ) : (
+        <>
+          <p className="network-note">
+            Make a room on a host that runs with rooms on, then send the link to a friend:
+            {' '}THB_ROOMS=1 THB_SANDBOX=1
+          </p>
+          <div className="network-row">
+            <input value={hostInput} onChange={(e) => setHostInput(e.target.value)} placeholder="host:port" size={22} />
+            <input
+              value={linkPassword}
+              onChange={(e) => setLinkPassword(e.target.value)}
+              placeholder="Password (optional)"
+              type="password"
+              maxLength={64}
+            />
+            <button type="button" onClick={makeLink}>
+              Make room link
+            </button>
+          </div>
+          <div className="network-row">
+            <input value={joinCode} onChange={(e) => setJoinCode(e.target.value)} placeholder="Room code" maxLength={12} />
+            <button type="button" onClick={joinByForm}>
+              Join with code
+            </button>
+          </div>
+        </>
+      )}
+
+      {!net ? (
+        <p>No world yet. Wait for the map, then open this panel again.</p>
+      ) : mine ? (
+        <>
+          <p>
+            <b>{mine.name}</b> — {mine.kind_label}
+            <br />
+            Treasury {mine.treasury} · Users {mine.connected_users ?? mine.users} · Trust {Math.round(mine.trust)} · Score{' '}
+            {mine.score}
+            <br />
+            Power {mine.power_supply ?? 0} supply / {mine.power_demand ?? 0} used · Bandwidth {mine.bandwidth ?? 0} (
+            {mine.bandwidth_used ?? 0} used)
+            <br />
+            Towns {mine.towns_connected ?? 0} · Sites {mine.sites ?? 0}
+            {mine.has_datacenter ? ' · data centre ✓' : ''}
+            {mine.has_ai_core ? ' · hyperscale campus ✓' : ''}
+            {mine.has_gps ? ' · GPS ✓' : ''}
+            {mine.has_satellite_uplink ? ' · satellite uplink ✓' : ''}
+            {mine.has_orbital_relay ? ' · orbital relay ✓' : ''}
+            {mine.has_deep_space_relay ? ' · deep-space relay ✓' : ''}
+            {(mine.gps_precision ?? 0) > 0 ? ` · GPS precision ${mine.gps_precision}` : ''}
+            {(mine.orbit_latency_ms ?? 0) > 40 ? ` · space latency ${mine.orbit_latency_ms} ms` : ''}
+            {mine.order ? ` · order: ${mine.order}` : ''}
+            <br />
+            Incidents {mine.incidents ?? 0}
+            {mine.last_incident_kind ? ` (last: ${mine.last_incident_kind})` : ''} · Kept promises{' '}
+            {mine.kept_promises ?? 0} · Betrayals {mine.betrayals ?? 0}
+            {mine.patches_done ? ` · Patches done ${mine.patches_done}` : ''}
+            {mine.spectrum_fees ? ` · Spectrum fees ${mine.spectrum_fees}` : ''}
+            {mine.strength ? (
+              <>
+                <br />
+                Strength: {mine.strength}
+                <br />
+                Weakness: {mine.weakness}
+              </>
+            ) : null}
+          </p>
+          <div className="network-row">
+            {CIV_ORDERS.map((o) => (
+              <button
+                key={o.slug}
+                type="button"
+                onClick={async () => {
+                  const ok = await sendSandboxCommand({
+                    cmd: 'civ_order',
+                    company: mine.id,
+                    player: PLAYER,
+                    order: o.slug,
+                  })
+                  setStatus(ok ? `Order: ${o.label}.` : 'Order refused.')
+                }}
+              >
+                {o.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={async () => {
+                const c = center()
+                const ok = await sendSandboxCommand({
+                  cmd: 'direct_order',
+                  company: mine.id,
+                  player: PLAYER,
+                  kind: 'stop',
+                  x: c.x,
+                  y: c.y,
+                  radius: 24,
+                })
+                setStatus(ok ? 'Holding position.' : 'No one to hold.')
+              }}
+            >
+              Hold position
+            </button>
+          </div>
+          <div className="network-row">
+            <select value={buildKind} onChange={(e) => setBuildKind(e.target.value)}>
+              {ships.map((b) => (
+                <option key={b.slug} value={b.slug}>
+                  {b.label}
+                  {b.cost != null ? ` — ${b.cost}` : ''}
+                  {b.power_use != null ? `, power ${b.power_use}` : ''}
+                  {b.bandwidth != null ? `, bw ${b.bandwidth}` : ''}
+                  {b.range != null ? `, range ${b.range}` : ''}
+                </option>
+              ))}
+            </select>
+            <button type="button" onClick={build}>
+              Build near centre
+            </button>
+          </div>
+          <p className="network-note">
+            Data centres and hyperscale campuses are a build path for every company: regional data
+            centre first, then the hyperscale campus. GPS and space relays are also a path for every
+            company: GPS first for precision, then satellite uplink, orbital relay, and deep-space
+            relay for huge range at growing delay.
+          </p>
+          <hr className="network-hr" />
+          <h4>Add an AI rival company</h4>
+          <div className="network-row">
+            <select value={aiKind} onChange={(e) => setAiKind(e.target.value)}>
+              {(net.kinds ?? []).map((k) => (
+                <option key={k.slug} value={k.slug} disabled={k.taken}>
+                  {k.label}
+                  {k.taken ? ' (taken)' : ''}
+                </option>
+              ))}
+            </select>
+            <input value={aiName} onChange={(e) => setAiName(e.target.value)} placeholder="AI name" maxLength={40} />
+            <button type="button" onClick={addAi}>
+              Add AI company
+            </button>
+          </div>
+          <p className="network-note">
+            AI companies keep a standing order, build near their home town, accept and propose bonds, and raid under
+            war or rivalry.
+          </p>
+          {net.leaderboard && net.leaderboard.length > 0 ? (
+            <>
+              <hr className="network-hr" />
+              <h4>Leaderboard</h4>
+              <ol className="network-log">
+                {net.leaderboard.slice(0, 8).map((r) => (
+                  <li key={r.id}>
+                    #{r.rank} {r.name} — score {r.score}, users {r.connected_users}, bandwidth {r.bandwidth}, trust{' '}
+                    {r.trust}
+                    {r.defeated ? ' (defeated)' : ''}
+                  </li>
+                ))}
+              </ol>
+            </>
+          ) : null}
+          {net.incidents && net.incidents.length > 0 ? (
+            <>
+              <hr className="network-hr" />
+              <h4>Recent incidents</h4>
+              <ul className="network-log">
+                {net.incidents.slice(0, 8).map((e, i) => (
+                  <li key={i}>
+                    tick {e.tick}: {e.company_name} — {e.kind}: {e.detail}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          <hr className="network-hr" />
+          <h4>Relations, truces and war</h4>
+          {others.length === 0 ? (
+            <p className="network-note">
+              No other companies yet. Found or invite another company, then set your relation here.
+            </p>
+          ) : (
+            others.map((o) => {
+              const rel = relFor(o.id)
+              const hostileOk = rel?.relation === 'rival' || rel?.relation === 'war' || rel?.relation === 'embargo'
+              return (
+                <div key={o.id} className="network-rel">
+                  <p>
+                    <b>{o.name}</b> ({o.kind_label}) —{' '}
+                    {rel ? (
+                      <>
+                        {rel.relation_label}, trust {Math.round(rel.trust)}
+                        {rel.until_tick ? `, until tick ${rel.until_tick}` : ''}
+                      </>
+                    ) : (
+                      'Neutral'
+                    )}
+                    {rel?.proposed ? (
+                      <>
+                        {' '}
+                        · waiting: {rel.proposed_by === mine.id ? 'they must agree to' : 'you must answer'}{' '}
+                        {rel.proposed}
+                      </>
+                    ) : null}
+                    {o.defeated ? ' · defeated' : ''}
+                  </p>
+                  <div className="network-row">
+                    {relationKinds.map((k) => (
+                      <button key={k.slug} type="button" onClick={() => setRelation(o.id, k.slug)}>
+                        {k.label}
+                        {k.needs_agreement ? ' ○' : ''}
+                      </button>
+                    ))}
+                    {rel?.proposed && rel.proposed_by !== mine.id ? (
+                      <button type="button" onClick={() => declineRelation(o.id)}>
+                        Decline proposal
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="network-row">
+                    <button type="button" onClick={() => hostile(o.id, 'sabotage')} disabled={!hostileOk}>
+                      Sabotage nearest site
+                    </button>
+                    <button type="button" onClick={() => hostile(o.id, 'botnet')} disabled={!hostileOk}>
+                      Botnet / DDoS
+                    </button>
+                    <button type="button" onClick={() => hostile(o.id, 'power_cut')} disabled={!hostileOk}>
+                      Cut power
+                    </button>
+                    <button type="button" onClick={() => hostile(o.id, 'raid')} disabled={!hostileOk}>
+                      Raid
+                    </button>
+                    <button type="button" onClick={() => hostile(o.id, 'expose')}>
+                      Expose (White Hat)
+                    </button>
+                  </div>
+                  {!hostileOk ? (
+                    <p className="network-note">
+                      Attacks need Rival, War or Embargo first. Allies, partners and truces are safe.
+                    </p>
+                  ) : null}
+                </div>
+              )
+            })
+          )}
+        </>
+      ) : defeatedMine ? (
+        <>
+          <p>
+            <b>{defeatedMine.name}</b> has no people left. You can refound a new company of the same
+            kind.
+          </p>
+          <button type="button" onClick={refound}>
+            Refound (new start)
+          </button>
+        </>
+      ) : (
+        <>
+          <p>Pick a company type and found it near the centre of the map.</p>
+          <div className="network-row">
+            <select value={aiKind} onChange={(e) => setAiKind(e.target.value)}>
+              {(net.kinds ?? []).map((k) => (
+                <option key={k.slug} value={k.slug} disabled={k.taken}>
+                  {k.label}
+                  {k.taken ? ' (taken)' : ''}
+                </option>
+              ))}
+            </select>
+            <input value={aiName} onChange={(e) => setAiName(e.target.value)} placeholder="AI name" maxLength={40} />
+            <button type="button" onClick={addAi}>
+              Add AI company
+            </button>
+          </div>
+          <div className="network-kinds">
+            {(net.kinds ?? []).map((k) => (
+              <label key={k.slug} className={k.taken ? 'taken' : ''}>
+                <input
+                  type="radio"
+                  name="network-kind"
+                  value={k.slug}
+                  checked={kind === k.slug}
+                  disabled={k.taken}
+                  onChange={() => setKind(k.slug)}
+                />
+                <span>
+                  <b>{k.label}</b>
+                  {k.taken ? ' (taken)' : ''}
+                  <br />
+                  {k.blurb}
+                </span>
+              </label>
+            ))}
+          </div>
+          <div className="network-row">
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Company name"
+              maxLength={40}
+            />
+            <button type="button" onClick={found}>
+              Found company
+            </button>
+          </div>
+        </>
+      )}
+
+      {net ? (
+        <>
+      <hr className="network-hr" />
+      <p>
+        All companies:{' '}
+        {net.companies.length === 0
+          ? 'none yet'
+          : net.companies
+              .map((c) => `${c.name} (${c.kind_label})${c.defeated ? ' — defeated' : ''}`)
+              .join(' · ')}
+      </p>
+      <div className="network-row">
+        {net.admin_enabled ? (
+          <button
+            type="button"
+            onClick={async () => {
+              await sendSandboxCommand({ cmd: 'admin_off', actor: PLAYER })
+            }}
+          >
+            Admin tools: ON — turn off
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={async () => {
+              await sendSandboxCommand({ cmd: 'admin_on', actor: PLAYER })
+            }}
+          >
+            Admin tools: off — turn on (host only, logged)
+          </button>
+        )}
+      </div>
+      {net.admin_log.length > 0 ? (
+        <ul className="network-log">
+          {net.admin_log.slice(0, 5).map((e, i) => (
+            <li key={i}>
+              tick {e.tick}: {e.actor} {e.action} — {e.detail}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+        </>
+      ) : null}
+    </Modal>
+  )
+}

@@ -281,7 +281,27 @@ impl Era {
     }
 
     pub fn from_name(s: &str) -> Option<Era> {
-        LADDER.iter().copied().find(|e| e.name() == s)
+        LADDER.iter().copied().find(|e| e.name() == s).or_else(|| {
+            // Old names keep working in saves, links and tests.
+            Some(match s {
+                "pre-stone" => Era::PreStone,
+                "stone" => Era::Stone,
+                "bronze" => Era::Bronze,
+                "iron" => Era::Iron,
+                "classical" => Era::Classical,
+                "medieval" => Era::Medieval,
+                "renaissance" => Era::Renaissance,
+                "industrial" => Era::Industrial,
+                "modern" => Era::Modern,
+                "information" => Era::Information,
+                "atomic" => Era::Atomic,
+                "space" => Era::Space,
+                "digital" => Era::Digital,
+                "quantum" => Era::Quantum,
+                "solar" => Era::Solar,
+                _ => return None,
+            })
+        })
     }
 }
 

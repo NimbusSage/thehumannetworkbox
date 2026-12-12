@@ -66,8 +66,9 @@ impl BuildingKind {
             Quarry | Mine | SawMill | Tannery | Shipyard => Era::Bronze,
             Refinery | PowerPlant | Substation | WaterTower | Reservoir => Era::Industrial,
             GasStation | AutoShop | Garage | MallShop | Supermarket => Era::Modern,
-            OfficeTower | Skyscraper | Datacenter | Studio => Era::Information,
-            Spaceport | SolarArray | WindFarm => Era::Atomic,
+            OfficeTower | Skyscraper | Datacenter | Studio | GpsGroundStation => Era::Information,
+            Spaceport | SolarArray | WindFarm | OrbitalRelay => Era::Atomic,
+            DeepSpaceRelay => Era::Orbital,
             OrbitalLift | FusionPlant | Biodome | Cryolab | NanoFab => Era::Fusion,
             NeuralHub | AiCore | ResearchLab => Era::Digital,
             Hyperloop | Maglev | Hospital2 => Era::Solar,
@@ -81,7 +82,7 @@ impl BuildingKind {
             Pyramid | Ziggurat | Coliseum | TriumphalArch | ClockTower | Mosque | Synagogue | Pagoda
             | Stupa | Mausoleum => Era::Classical,
             Hangar | Silo | Warehouse | Dock | Marina | Lighthouse2 | Drydock | Crane => Era::Industrial,
-            RadioTower | SatelliteDish => Era::Atomic,
+            RadioTower | SatelliteDish | SatelliteUplink => Era::Atomic,
             WindTurbine | SolarPanel | ChargingStation | RoboticArm | Drone => Era::Information,
             HoloBoard | NeonSign | ArcadeBox | Fountain2 | FoodTruck => Era::Modern,
             Greenhouse2 | MushroomFarm | Aquaculture => Era::Modern,
@@ -134,13 +135,13 @@ impl BuildingKind {
             | Lighthouse2 | Drydock | Shipyard | Crane | RadioTower | WindTurbine | Pyramid | Ziggurat
             | TriumphalArch | Pagoda | Fountain2 | MushroomFarm | Aquaculture | Greenhouse | Greenhouse2
             | Vineyard | Ranch | WaterTower | Reservoir | Substation | Refinery | PowerPlant | MusicHall
-            | CityHall | Pen | Barn => (2, 2),
+            | CityHall | Pen | Barn | GpsGroundStation | SatelliteUplink => (2, 2),
             TownHouse => (2, 3),
             Longhouse => (4, 2),
             Market | School | Hospital | Plaza | Temple | Theatre | Barracks | Museum | TrainStation
             | Port | Spaceport | OrbitalLift | SolarArray | WindFarm | FusionPlant | NeuralHub | AiCore
             | Biodome | Cryolab | NanoFab | Hyperloop | Maglev | Hospital2 | ResearchLab | OfficeTower
-            | Datacenter | Coliseum => (3, 3),
+            | Datacenter | Coliseum | OrbitalRelay | DeepSpaceRelay => (3, 3),
             Manor | University | Library | Stadium | Apartment | Cathedral | Castle | Factory | Airport
             | Skyscraper | Megastructure => (4, 4),
             Aqueduct | Bridge => (4, 1),
@@ -196,6 +197,7 @@ impl BuildingKind {
             | Garage | MarketStall | FoodCart | FoodTruck | Kiosk | ArtGallery => Trade,
             Forge | Mill | Windmill | Watermill | Factory | Granary | Smithy | Goldsmith | Quarry | Mine
             | SawMill | Tannery | Refinery | PowerPlant | Substation | OfficeTower | Datacenter
+            | OrbitalRelay | DeepSpaceRelay
             | Spaceport | OrbitalLift | SolarArray | WindFarm | FusionPlant | NeuralHub | AiCore
             | Biodome | Cryolab | NanoFab | Hyperloop | Maglev | Megastructure | SolarPanel | WindTurbine
             | RoboticArm | Drone | Greenhouse | Greenhouse2 | Vineyard | Ranch | Stable | Kennel
@@ -206,7 +208,8 @@ impl BuildingKind {
             Barracks | Wall | Tower | Watchtower | Gallows | PoliceStation | FireStation => Military,
             Plaza | Statue | Fountain | Fountain2 | Lighthouse | Lighthouse2 | Courthouse | CityHall
             | PostOffice | Monument | Obelisk | TriumphalArch | ClockTower | FlagPole | Signpost | Bench
-            | Lamppost | StreetLight | TelephonePole | RadioTower | SatelliteDish | HoloBoard | NeonSign
+            | Lamppost | StreetLight | TelephonePole | RadioTower | SatelliteDish | GpsGroundStation
+            | SatelliteUplink | HoloBoard | NeonSign
             | BillBoard | Well | Garden | Orchard | Pond => Civic,
             Aqueduct | Bridge | TrainStation | Airport | Dock | Marina | Drydock | Shipyard | BusStop
             | ParkingLot | Crosswalk | Gate | Fence | ChargingStation | Cart => Infrastructure,

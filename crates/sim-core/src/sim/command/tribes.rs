@@ -18,7 +18,7 @@ impl Simulation {
         self.teach_tribe(&lineage)
     }
 
-    pub(super) fn cmd_guide(&mut self, lineage: String, strategy: String, duration_ticks: u64) -> bool {
+    pub(crate) fn cmd_guide(&mut self, lineage: String, strategy: String, duration_ticks: u64) -> bool {
         let valid_strategy = matches!(
             strategy.as_str(),
             "hunt" | "explore" | "settle" | "trade" | "defend"
@@ -101,7 +101,7 @@ impl Simulation {
     }
 
     /// Lineage of the closest living person within `radius`, if any.
-    pub(super) fn nearest_living_lineage(&self, x: f32, y: f32, radius: f32) -> Option<String> {
+    pub(crate) fn nearest_living_lineage(&self, x: f32, y: f32, radius: f32) -> Option<String> {
         self.organisms
             .iter()
             .filter(|o| o.alive && !o.lineage_id.is_empty())

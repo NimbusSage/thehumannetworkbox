@@ -1,7 +1,7 @@
 use super::EraSpec;
 
 pub const SPEC: EraSpec = EraSpec {
-    name: "iron",
+    name: "telephone",
     discoveries: &["ironworking", "writing", "wheel"],
     pop_threshold: 6,
 };

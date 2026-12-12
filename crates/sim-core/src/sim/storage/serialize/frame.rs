@@ -284,6 +284,14 @@ impl Simulation {
             // on every frame avoids a short objective completing or expiring
             // entirely between deep/cold snapshots.
             obj.insert("lineage_strategies".to_string(), lineage_strategy_payload(self));
+            // Network companies are player-facing live state (slice 2:
+            // power, coverage, incidents, leaderboard). Send them on
+            // every frame like lineage strategies, not only on cold
+            // snaps, or the panel would freeze between deep frames.
+            obj.insert(
+                "network_companies".to_string(),
+                crate::sim::network::company_json(&self.network),
+            );
             obj.insert(
                 "hard_winter".to_string(),
                 serde_json::Value::Bool(self.hard_winter),

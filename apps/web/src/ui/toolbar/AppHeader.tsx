@@ -34,6 +34,8 @@ interface Props {
   onAnswerPrayer: (prayer: PrayerInfo) => void
   /** Find a tool and save the world, offered first in the ⋯ menu and the phone menu. */
   worldActions?: WorldActions
+  /** Opens the network command panel (App owns the state). */
+  onOpenNetwork?: () => void
 }
 
 export function AppHeader({
@@ -43,6 +45,7 @@ export function AppHeader({
   livePopulation: livePeople,
   onAnswerPrayer,
   worldActions,
+  onOpenNetwork,
 }: Props) {
   const showMore = useUIStore((s) => s.showMore)
   const panelOpen = useUIStore((s) => s.panelOpen)
@@ -224,6 +227,12 @@ export function AppHeader({
             <button className="hdr-btn" data-tour="search-btn" onClick={openOrgSearch}>
               <ToolSprite icon="🔍" size={16} />
               <span className="btn-label">{t('header.search')}</span>
+            </button>
+          </Tooltip>
+          <Tooltip tip="Network command: found a company and give orders.">
+            <button className="hdr-btn" data-tour="network-btn" onClick={onOpenNetwork}>
+              <ToolSprite icon="🌐" size={16} />
+              <span className="btn-label">Network</span>
             </button>
           </Tooltip>
           <Tooltip tip={tip(t('header.chronicles'), t('header.chroniclesBody'))}>

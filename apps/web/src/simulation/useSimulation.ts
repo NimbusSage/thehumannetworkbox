@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { WorldState, GridState, OrganismState, AnimalState, OrgDetail, OrgLife } from '../shared/types'
-import { WS_BASE, API_BASE, IS_LOCAL_SERVER, sandboxHeaders } from '../shared/config'
+import { WS_BASE, API_BASE, IS_LOCAL_SERVER, IS_ROOM_LINK, sandboxHeaders } from '../shared/config'
+import { roomHeaders } from './room'
 import { FAILED_OUTCOME, parseCommandOutcome, type CommandOutcome } from './command-outcome'
 import { useWorldStore } from '../state/worldStore'
 import { useUIStore } from '../state/store'
@@ -113,7 +114,7 @@ export function useSimulation(source: WorldSource = 'native'): {
     source === 'wasm' ? { phase: 'loading' } : { phase: 'inactive' },
   )
   const effectiveSource = source
-  const sandboxAvailable = canSendSandboxCommand(effectiveSource, isDesktop(), IS_LOCAL_SERVER)
+  const sandboxAvailable = canSendSandboxCommand(effectiveSource, isDesktop(), IS_LOCAL_SERVER, IS_ROOM_LINK)
   const wsRef = useRef<WebSocket | null>(null)
   const wasmWorkerRef = useRef<Worker | null>(null)
   const runtimeControlQueueRef = useRef<Promise<void>>(Promise.resolve())
@@ -1256,7 +1257,7 @@ export function useSimulation(source: WorldSource = 'native'): {
       try {
         const res = await fetch(`${API_BASE}/command`, {
           method: 'POST',
-          headers: sandboxHeaders({ 'content-type': 'application/json' }),
+          headers: roomHeaders(sandboxHeaders({ 'content-type': 'application/json' })),
           body: JSON.stringify(cmd),
         })
         const outcome = parseCommandOutcome(await res.text())

@@ -115,6 +115,7 @@ export type IncomingWorldFrame = Pick<
   governments?: WorldState['governments']
   artworks?: WorldState['artworks']
   lineage_eras?: unknown
+  network_companies?: WorldState['network_companies']
   lineage_branches?: WorldState['lineage_branches']
   lineage_strategies?: WorldState['lineage_strategies']
   tribe_work?: WorldState['tribe_work']

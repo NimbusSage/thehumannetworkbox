@@ -636,7 +636,7 @@ mod deck_tests {
         assert_eq!(origin, "boat_travel");
         assert_eq!(sim.vehicles[0].cargo, 3, "wood and food come aboard");
         let frame = sim.state_json();
-        assert_eq!(frame["vehicles"][0]["era"], "pre-stone");
+        assert_eq!(frame["vehicles"][0]["era"], "signal-fires");
         assert_eq!(frame["vehicles"][0]["cargo"], 3);
     }
 }

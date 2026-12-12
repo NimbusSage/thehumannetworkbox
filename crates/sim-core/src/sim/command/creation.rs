@@ -6,7 +6,7 @@ const SPEAK_LIKE_REACH: f32 = 8.0;
 impl Simulation {
     /// A family founds a new tribe: a mother and father who are partners, and
     /// two children of theirs. Children start at about an eighth of a full life.
-    pub(super) fn cmd_family(&mut self, x: f32, y: f32) -> bool {
+    pub(crate) fn cmd_family(&mut self, x: f32, y: f32) -> bool {
         // Four people need room under the sandbox ceiling, or none are added.
         if crate::sim::growth::population_slots_used(&self.organisms) + 4 > SANDBOX_PEOPLE_LIMIT {
             self.report("world_full", 0, None);

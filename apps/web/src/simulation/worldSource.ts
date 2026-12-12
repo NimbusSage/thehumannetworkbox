@@ -1,3 +1,4 @@
+import { IS_ROOM_LINK } from '../shared/config'
 import { t } from '../i18n'
 import { showNotice } from '../shared/confirm'
 import { forgetSavedCameraForReload } from '../game/model/saved-camera'
@@ -73,6 +74,10 @@ function restoreLocalWorldRequestSnapshot(snapshot: LocalWorldRequestSnapshot): 
 
 export function resolveWorldSource(stored: string | null, desktop: boolean): WorldSource {
   void stored
+  // A room link (`?room=...&host=...`) means: play on the shared server
+  // world. That server is the native simulation, so the page speaks to
+  // it over HTTP and WebSocket like the desktop app does.
+  if (IS_ROOM_LINK) return 'native'
   // Electron talks only to its bundled native simulation. A standalone
   // browser always runs the simulation worker and ignores legacy preferences.
   return desktop ? 'native' : 'wasm'

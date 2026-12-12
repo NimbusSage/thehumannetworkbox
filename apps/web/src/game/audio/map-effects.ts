@@ -61,6 +61,17 @@ const motifs = {
   restore: [294, 440, 587],
   bless_forest: [330, 392, 494, 659],
   bless_soil: [247, 330, 392],
+  found_company: [262, 392, 523, 784],
+  direct_order: [587, 880],
+  civ_order: [440, 523, 659],
+  build_for_company: [349, 523, 698],
+  admin_on: [196, 392, 587, 784],
+  admin_off: [784, 587, 392, 196],
+  refound_company: [392, 523, 659, 1047],
+  set_relation: [523, 659, 784],
+  decline_relation: [659, 523],
+  hostile_act: [220, 147, 110],
+  add_ai_company: [330, 262, 440, 587],
   inspireTribe: [440, 554, 880],
 } as const
 

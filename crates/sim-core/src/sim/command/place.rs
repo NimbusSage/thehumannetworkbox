@@ -24,7 +24,7 @@ impl Simulation {
     /// Place a finished building of the named kind with its top-left tile at `(x, y)`. Every tile of its footprint
     /// must be dry land inside the world and free of other buildings; otherwise nothing is placed. The building has
     /// no owner, so the first lineage nearby can take it over. Returns false for an unknown kind or a blocked spot.
-    pub(super) fn cmd_place_building(&mut self, x: i32, y: i32, kind: String) -> bool {
+    pub(crate) fn cmd_place_building(&mut self, x: i32, y: i32, kind: String) -> bool {
         let Some(kind) = kind_named(&kind) else {
             return false;
         };

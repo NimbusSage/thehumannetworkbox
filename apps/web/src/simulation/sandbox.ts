@@ -71,6 +71,35 @@ export type SandboxCommand =
   | { cmd: 'split_tribe'; x: number; y: number; radius?: number }
   | { cmd: 'rename_person'; id: string; name: string }
   | { cmd: 'follow'; id?: string }
+  | { cmd: 'found_company'; x: number; y: number; kind: string; name: string; player: string }
+  | {
+      cmd: 'direct_order'
+      company: string
+      player: string
+      kind: 'move' | 'scout' | 'guard' | 'follow' | 'stop'
+      x?: number
+      y?: number
+      radius?: number
+      ids?: string[]
+    }
+  | { cmd: 'civ_order'; company: string; player: string; order: string }
+  | { cmd: 'build_for_company'; company: string; player: string; kind: string; x: number; y: number }
+  | { cmd: 'admin_on'; actor: string }
+  | { cmd: 'admin_off'; actor: string }
+  | { cmd: 'refound_company'; player: string; x: number; y: number }
+  | { cmd: 'set_relation'; company: string; player: string; other: string; relation: string }
+  | { cmd: 'decline_relation'; company: string; player: string; other: string }
+  | {
+      cmd: 'hostile_act'
+      company: string
+      player: string
+      kind: 'raid' | 'sabotage' | 'botnet' | 'power_cut' | 'expose'
+      target_company: string
+      building_id?: number
+      x?: number
+      y?: number
+    }
+  | { cmd: 'add_ai_company'; x: number; y: number; kind: string; name: string }
   | { cmd: 'tame'; x: number; y: number; radius?: number }
   | { cmd: 'family'; x: number; y: number }
   | { cmd: 'teleport'; x: number; y: number; radius?: number }
@@ -141,8 +170,12 @@ export function canSendSandboxCommand(
   source: 'native' | 'wasm',
   desktop: boolean,
   localServer: boolean,
+  inRoom = false,
 ): boolean {
-  return source === 'wasm' || (desktop && localServer)
+  // A room page talks to a shared server world, so it may send commands
+  // like the desktop app does. The server still checks the room token
+  // and rewrites `player`, so this flag only opens the transport.
+  return source === 'wasm' || (desktop && localServer) || inRoom
 }
 
 export type TimeControl = { control: 'pause' | 'resume' | 'speed'; mult?: number }

@@ -52,24 +52,29 @@ pub(super) fn build_app(state: AppState) -> Router {
         .route("/worlds/{hash}/snapshot", get(routes::world_snapshot_handler))
         .route("/worlds/{hash}/save", get(routes::world_save_handler));
 
-    if std::env::var("THB_SANDBOX").ok().as_deref() == Some("1") {
+    let rooms = crate::config::rooms_enabled();
+    if std::env::var("THB_SANDBOX").ok().as_deref() == Some("1") || rooms {
         // Mutating sandbox requests from a browser must come from an allowed origin (see `sandbox_guard`).
+        let mut sandbox = Router::new()
+            .route("/command", post(routes::command_handler))
+            .route(
+                "/runtime",
+                get(routes::runtime_status_handler).post(routes::runtime_handler),
+            )
+            .route("/save", post(routes::save_handler));
+        if rooms {
+            // Room gate (slice 3): create/join return a player + token.
+            sandbox = sandbox
+                .route("/room", post(crate::room::create_handler))
+                .route("/room/join", post(crate::room::join_handler));
+        }
         app = app.merge(
-            Router::new()
-                .route("/command", post(routes::command_handler))
-                .route(
-                    "/runtime",
-                    get(routes::runtime_status_handler).post(routes::runtime_handler),
-                )
-                .route("/save", post(routes::save_handler))
-                .route_layer(axum::middleware::from_fn_with_state(
-                    guard,
-                    sandbox_guard::sandbox_guard,
-                )),
+            sandbox.route_layer(axum::middleware::from_fn_with_state(
+                guard,
+                sandbox_guard::sandbox_guard,
+            )),
         );
-        tracing::info!(
-            "sandbox enabled: local game controls expose POST /command, GET/POST /runtime, and POST /save"
-        );
+        tracing::info!("sandbox enabled: local game controls expose POST /command, GET/POST /runtime, and POST /save{room_suffix}", room_suffix = if rooms { ", POST /room, POST /room/join" } else { "" });
     }
 
     if std::env::var("THB_ADMIN_TOKEN")

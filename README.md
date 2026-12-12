@@ -35,6 +35,15 @@ religions, declare wars, sign treaties, invent computers and pass culture across
 generations, through 45 eras. Watch, or play god: answer their prayers, reshape
 the land, send blessings, plagues and disasters.
 
+This fork (`docs/NETWORKBOX.md`) also turns god commands into company commands.
+Found an ISP, vendor, white hat, black hat, mesh or regulator company. Give
+direct and civ orders. Build power, towers, data centres and hyperscale
+campuses. Build GPS ground stations and space relays (satellite uplink,
+orbit relay, deep-space relay) for precision and huge range at growing
+delay. Make allies, rivals and wars. Play with friends by one room link:
+run the server with `THB_ROOMS=1 THB_SANDBOX=1`, make a room in the Network
+panel, and send the link.
+
 The whole simulation is Rust compiled to WebAssembly and runs on your device,
 with nothing to sign up for. Every thought, conversation and chronicle is
 written by the simulation itself. Your world saves locally and can be exported.

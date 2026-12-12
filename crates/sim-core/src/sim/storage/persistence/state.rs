@@ -200,6 +200,9 @@ pub struct SaveState {
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub(super) lineage_branches:
         HashMap<crate::intern::Sym, crate::sim::simulation::era_branches::LineageBranchSave>,
+    /// Network companies (slice 1). Old saves load with none.
+    #[serde(default)]
+    pub(super) network: crate::sim::network::CompanyState,
     #[serde(default)]
     pub(super) lineage_generations_reached: HashMap<String, u32>,
     #[serde(default)]

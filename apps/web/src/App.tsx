@@ -20,6 +20,7 @@ import {
 } from './simulation/worldSource'
 import { SimulationDataProvider } from './simulation/SimulationDataProvider'
 import { SandboxToolbar } from './ui/toolbar/SandboxToolbar'
+import { NetworkCommandPanel } from './ui/panels/NetworkCommandPanel'
 import { nextBrush } from './ui/toolbar/dock-tabs'
 import { WorldToolSearch } from './ui/toolbar/WorldToolSearch'
 import {
@@ -162,6 +163,7 @@ function LiveApp() {
   const desktop = getDesktop()
   const desktopStartupPending = isDesktopStartupPending(!!desktop, window.location.search)
   const isLocalWebWorld = !desktop && worldSourceRef.current === 'wasm'
+  const [networkPanelOpen, setNetworkPanelOpen] = useState(false)
   const [desktopMode, setDesktopMode] = useState<SimMode | null>(desktop ? null : 'local')
   const [desktopPauseWhenHidden, setDesktopPauseWhenHidden] = useState(true)
   const [desktopRendererPaused, setDesktopRendererPaused] = useState(false)
@@ -971,6 +973,7 @@ function LiveApp() {
           livePopulation={liveOrgs.length}
           onAnswerPrayer={handleAnswerPrayer}
           worldActions={worldActions}
+          onOpenNetwork={() => setNetworkPanelOpen(true)}
         />
         <HeadlineTicker world={world ?? null} enabled={viewFlags.headlineTicker} />
 
@@ -1102,6 +1105,9 @@ function LiveApp() {
           />
         )}
 
+        {world && networkPanelOpen && (
+          <NetworkCommandPanel world={world} onClose={() => setNetworkPanelOpen(false)} />
+        )}
         {world && (
           <ModalRouter
             world={world}

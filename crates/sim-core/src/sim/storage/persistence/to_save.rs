@@ -59,6 +59,7 @@ impl Simulation {
                 .iter()
                 .map(|(lid, state)| (*lid, state.to_save()))
                 .collect(),
+            network: self.network.clone(),
             lineage_generations_reached: self.lineage_generations_reached.clone(),
             lineage_unrest: self.lineage_unrest.clone(),
             lineage_winter_memory: self.lineage_winter_memory.clone(),

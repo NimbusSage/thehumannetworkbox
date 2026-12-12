@@ -7,6 +7,7 @@ mod broadcaster;
 mod config;
 mod desktop_lock;
 mod rollover;
+mod room;
 mod router;
 mod runtime;
 mod sandbox_guard;

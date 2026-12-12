@@ -1,0 +1,240 @@
+# The Human Network Box — design spec
+
+This is the fork plan. It turns the god sandbox into a playable
+civilisation game about networks, power and human communication.
+
+## Idea in one line
+
+You lead a network company. You build power, lay lines, raise towers,
+run exchanges and data centres, serve people, fight faults and attacks,
+and grow from telegraph to orbital quantum networks. Open sandbox:
+no hard win. Scores are optional and local.
+
+## Factions (all parts of real networks)
+
+1. **Corporate ISP/Telco** — backbone lines, towers, exchanges. Sells
+   bandwidth. Strong economy, slow to change.
+2. **Hardware Vendor** — factories for routers, phones, cables, chips.
+   Sells kit to everyone. Strong industry.
+3. **White Hat Security** — patches faults, hunts attacks, raises trust.
+   Gains when others are attacked and are helped.
+4. **Black Hat Collective** — underground (PG): botnets, exploits,
+   onion relays, darknet markets. Fast and rich, high risk, hunted.
+5. **Community Mesh** — cheap local wireless, open access. Low cost,
+   low range, high local trust.
+6. **Regulator / Standards Body** — spectrum, laws, taxes, bans.
+   Weak economy, strong rules power.
+
+Each faction is a `Company` bound to one lineage. Bonuses land in
+slice 2; slice 1 ships the type, the bond and the order rules.
+
+### Deep strategy between factions
+
+The six types are made to need each other and to clash. Every type
+has a clear strength, a clear weakness, and tools to deal with the
+other five. No type is the best type. The best play changes with
+who is in the room and what era you are in.
+
+| Type | Gets strong when | Gets weak when | Use on others |
+|---|---|---|---|
+| ISP/Telco | Many users, long backbone, steady revenue | Lines are cut, power is short, rivals are faster | Sells capacity, refuses service, sets prices |
+| Hardware Vendor | Factories run, others must buy kit | Kit is blocked or too costly | Sells upgrades, embargoes a rival, keeps spares |
+| White Hat | Attacks happen and help is asked for | Nothing attacks, trust is low | Patches allies, exposes attackers, guards sites |
+| Black Hat | Undetected, fast, rich | White hats and regulators hunt them | Botnets, exploits, ransom, darknet trade (PG) |
+| Community Mesh | Towns agree to host nodes | Range is short, money is thin | Peer-to-peer sharing, local trust, cheap cover |
+| Regulator | Many players need spectrum and rules | Players ignore the rules | Spectrum fees, licences, bans, audits |
+
+Relations are first-class state, set by both players (or by the AI
+for AI companies): **ally, partner/trade pact, truce, rival, at war,
+blocked/embargo**. The sim stores the relation, a trust score, and
+the tick it last changed. Open hostility (raids, sabotage, botnets,
+power cuts, embargoes) is legal only when the relation allows it.
+A truce or alliance breaks trust if one side breaks it. The panel
+shows each relation and lets you propose, accept, or break one with
+one click. In multiplayer the host checks relation, ownership and
+trust before it applies any hostile act.
+
+PvP and cooperation both pay: allies share coverage and defence,
+trade pacts lower prices, a shared power grid shares load, white
+hats gain trust defending partners, and regulators gain fees from
+licensed spectrum. Rivals and wars cost trust and invite payback.
+Score counts users, revenue, trust, and kept promises — not only
+conquest. There is no hard win; a strong alliance can be the win
+you choose.
+
+**Hyperscalers are a build path, not a faction.** Every company can
+build data centres and, from the Cloud era on, hyperscale campuses:
+huge power draw, cooling needs, massive bandwidth. They are the
+late-game engine of the ISP/Telco and Hardware Vendor paths, and
+anyone can race to build them. Slice 1 already lets you build them.
+
+## GPS, satellites and space links
+
+The sky is a network too. From Radio on, the sky holds beacons,
+then satellites. Each step changes what a site can do.
+
+- **Sky beacons (LORAN-style):** radio towers already reach far.
+  Two or three beacons near a town let boats and caravans find the
+  way in fog and storm. Game effect: caravans and boats move faster
+  and lose less cargo near beacon towns.
+- **Early satellites (Sputnik-style):** one loud signal from space.
+  Game effect: a global score event; the first company to help
+  launch it gains trust and may charge a small fee to all players.
+- **Weather and spy satellites:** see storms early, see rival sites.
+  Game effect: weather event hints arrive one tick ahead in served
+  towns; a rival spy satellite is a hostile act under war only.
+- **GPS constellation:** a ring of navigation satellites that hangs
+  over the whole map. Game effect: precision bonus — sites build
+  faster, caravans arrive on time, and scout orders reveal exact
+  town people. A GPS signal can be jammed (black-hat act).
+- **Telecom satellite fleet:** dishes talk to space. Game effect:
+  a dish covers the whole map edge-to-edge, but with latency: every
+  command through space arrives one network tick late. Strong and
+  slow. Deep-space relays go further: coverage everywhere, latency
+  of many ticks, and a radar look at solar storms before they hit.
+- **Future eras:** laser links between satellites, a Moon relay, a
+  Mars relay, and quantum-entangled uplinks with no latency at all.
+  Each rung needs more power, more spectrum fees (regulator), and
+  more cooling, and each rung makes the map feel smaller.
+
+Space systems are company assets like any site: they cost treasury
+and power, they can be jammed or sabotaged in war, and white hats
+patch them. `satellite_dish` is the first step, in slice 2.
+
+### Slice 4 (done small): ground GPS and space relay sites
+
+Slice 4 adds four ground sites to the build catalog, for every
+company. They are ground control sites. They stand in for a sky
+fleet. There is no satellite object in the sky yet, no line of
+sight from orbit, and no fog of war yet. Coverage is still a flat
+range in tiles from the ground site.
+
+- `gps_ground_station` — cost 90, power 4, bandwidth 30, range 45.
+  Gives GPS precision 40.
+- `satellite_uplink` — cost 140, power 6, bandwidth 70, range 60.
+  Gives precision 20, delay 60 ms, bandwidth times 5/4, income 5.
+- `orbital_relay` — cost 220, power 10, bandwidth 130, range 90.
+  Gives precision 20, delay 80 ms, bandwidth times 3/2, income 15.
+- `deep_space_relay` — cost 360, power 16, bandwidth 240, range 140.
+  Gives precision 20, delay 200 ms, bandwidth times 3/2, income 30.
+
+Precision is capped at 100. It cuts each site fault chance and
+adds score. Delay is a modelled number for the panel (base 40 ms,
+plus the space steps). It is not a real per-packet delay. Commands
+do not arrive late. AI companies pick these sites when they are
+rich and established (GPS at 3 sites, uplink at 5, orbital at 6,
+deep-space at 8, each with a treasury gate). The web panel shows
+badges for each site, the precision number, and the delay when it
+is past base. Map art reuses the radio tower, dish, and spaceport
+drawings. Map words reuse the satellite dish word in all languages;
+the network panel shows the exact catalog names from the sim.
+
+Not built: satellite objects in the sky, orbit paths, line of
+sight from orbit, fog of war reveal, jamming as a separate act,
+and per-packet delay. Those stay design goals above.
+
+## Eras (network ladder over the old 45-step ladder)
+
+The `Era` enum and order stay (every gate in the sim uses them).
+Only the shown names and discovery flavour change.
+
+| Old step | New name | Needs (flavour) |
+|---|---|---|
+| PreStone | Signal Fires | foraging |
+| Stone | Battery & Wire | fire, stone_tools, shelter |
+| Bronze | Telegraph | smelting, agriculture, pottery |
+| Iron | Telephone | ironworking |
+| Classical | Radio | alphabet, law_code |
+| Medieval | Television | feudalism |
+| Renaissance | Mainframe | printing_press |
+| Industrial | Packet Networks | steam_engine, railroad, factory |
+| Modern | Early Internet | electricity, internal_combustion, antibiotics |
+| Information | World Wide Web | computer, internet, satellite |
+| Atomic | Mobile & Broadband | nuclear_fission, radio, rocketry |
+| Space | Cloud & Streaming | spaceflight, satellite_network, telescopes |
+| Digital | Fibre & 5G | microchip, mobile, cloud |
+| Quantum | Mesh Everything | quantum_compute, crypto, entanglement |
+| Solar | Orbital Networks | (unchanged later steps) |
+| Fusion onwards | grid-scale, orbital, quantum internet, post-scarcity networks | unchanged enum order |
+
+Calls: `EraTribe` accepts old and new names. Old names keep working
+in saves and links.
+
+## Control model (Empire Earth style, two levels)
+
+- **Direct (units):** select people of your company, right-click a
+  point to move there (sets an intent), right-click a person to
+  follow/meet, right-click ground to work. Orders only affect your
+  own lineage. The sim checks ownership every time.
+- **Civ level (orders):** for your whole company: `expand` (grow
+  coverage), `defend` (guard sites), `trade` (sell capacity),
+  `research` (learn fast), `fortify/harden`, `explore` (scout).
+  These reuse the directive system the AI already obeys.
+
+God tools stay only as **admin** tools (host, password, public log).
+
+## Core loop
+
+Build power → build exchange/tower → connect settlements → earn
+revenue per connected person → build data centres, then hyperscale
+campuses → research next era → defend against storms, faults,
+overload and attacks → specialise your company.
+
+Slice 2 adds: power grid load, bandwidth/coverage per settlement,
+packet routes on roads, security incidents, spectrum (regulator),
+onion/darknet layer (PG), leaderboard scores, defeat → refound.
+
+Defeat rule: if your company has no living people and no site,
+you may **refound** (found a new company of the same type) at a
+cost. Open sandbox, no hard win; scores are local and optional.
+
+## Multiplayer (slice 3, done small)
+
+The host runs the native server and shares one link. The link looks
+like this: `?room=ABC123&host=host:port`. The host part is the game
+server address. It may be a name or an IP with a port. The page only
+takes a plain `host:port` value, with no scheme and no path.
+
+Make a room in the Network panel, or call `POST /room`. The creator
+is the host and gets player `p1`. Send the link to friends. Each
+friend who opens the link joins as `p2`, `p3`, and so on. Each joiner
+gets a private token. The token lives in tab storage only. The server
+never trusts the `player` field in a command. It writes `player`
+from the token. So a forged body cannot act as another player.
+
+An optional password locks the room. Ten wrong guesses close the
+room to new joins. The host can make a fresh room.
+
+God tools and `add_ai_company` need the host token. Members can
+found, order, build, refound, set relations, and do legal hostile
+acts for their own company only. Admin use is written to the public
+admin log, as before.
+
+Server flags: `THB_ROOMS=1 THB_SANDBOX=1 PORT=8000 simulation-rs`.
+The sandbox routes only open when rooms are on or sandbox is on.
+When rooms are off, the old local flow is unchanged.
+
+Limits, told plain: one server runs one world. A room code is a gate
+on that world, not a second world. Play needs a host that friends
+can reach. There is no public relay in this slice. TLS (secure web
+transport) is the host operator job for a public name.
+
+Checked live: create room, join with no password, join with a wrong
+password, join with the right password, command with no token,
+command with a forged `player`, member admin refused, host admin
+works, and a browser join that shows the right player in the panel.
+
+## Build order
+
+1. Slice 1 (done): company/faction state, direct + civ orders,
+   admin gate + log, network era names, web command panel, docs.
+2. Slice 2 (done): power/bandwidth/coverage/security systems, 6
+   factions playable with strengths/weaknesses, relations (ally,
+   trade pact, truce, rival, war, embargo) with trust, refound,
+   scores, AI companies.
+3. Slice 3 (done small): room link multiplayer on the existing
+   server, as above.
+4. Slice 4 (done small): GPS ground stations and space relay
+   sites with real effects, as above. Balance, art pass and
+   cleanup continue in later slices. The sky layer (satellite
+   objects, orbit paths, fog of war) is not built yet.

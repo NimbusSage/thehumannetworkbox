@@ -333,8 +333,8 @@ fn full_payload_includes_lineage_era_progress() {
         .find(|row| row.get("lineage_id").and_then(|v| v.as_str()) == Some(lid.as_str()))
         .expect("progress for lineage");
 
-    assert_eq!(row.get("era_name").and_then(|v| v.as_str()), Some("stone"));
-    assert_eq!(row.get("next_era").and_then(|v| v.as_str()), Some("bronze"));
+    assert_eq!(row.get("era_name").and_then(|v| v.as_str()), Some("battery-wire"));
+    assert_eq!(row.get("next_era").and_then(|v| v.as_str()), Some("telegraph"));
     assert_eq!(row.get("pop").and_then(|v| v.as_u64()), Some(1));
     assert_eq!(row.get("pop_ready").and_then(|v| v.as_bool()), Some(false));
     assert_eq!(row.get("lineage_population").and_then(|v| v.as_u64()), Some(1));

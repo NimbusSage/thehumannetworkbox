@@ -142,6 +142,15 @@ pub(super) fn monthly_rollover_enabled() -> bool {
     )
 }
 
+/// Multiplayer rooms (slice 3): when on, `POST /command` needs a room
+/// token and the server rewrites the player field from it. Off keeps
+/// the legacy single-player local flow exactly as before.
+pub(super) fn rooms_enabled() -> bool {
+    std::env::var("THB_ROOMS")
+        .map(|value| parse_env_switch(&value, false))
+        .unwrap_or(false)
+}
+
 /// The desktop app owns the sim as a child process and can restart it, so a
 /// dead tick loop should end the process there. Hosted servers keep running
 /// (and keep serving /health, which flips to 503) exactly as before.

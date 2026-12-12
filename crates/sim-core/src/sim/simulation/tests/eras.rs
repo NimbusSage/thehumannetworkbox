@@ -27,12 +27,12 @@ fn lineage_era_does_not_regress_when_population_dips() {
     sim.organisms.push(survivor);
     sim.lineage_eras
         .insert("lineage-a".to_string().into(), Era::Classical);
-    sim.current_era = "classical".to_string();
+    sim.current_era = "radio".to_string();
 
     sim.update_lineage_eras();
 
     assert_eq!(sim.lineage_eras.get("lineage-a"), Some(&Era::Classical));
-    assert_eq!(sim.current_era, "classical");
+    assert_eq!(sim.current_era, "radio");
 }
 
 fn prepare_atomic_population_gate_world(
@@ -183,7 +183,7 @@ fn twelve_hundred_tick_boundary_keeps_current_era_technological() {
     sim.tick();
 
     assert_eq!(sim.tick_count, 4800 + crate::sim::simulation::ERAS_PHASE);
-    assert_eq!(sim.current_era, "classical");
+    assert_eq!(sim.current_era, "radio");
     assert!(sim.history.era_history.is_empty());
     assert!(!sim.events.iter().any(|event| event.etype == "era"));
     assert!(!sim
@@ -206,14 +206,14 @@ fn twelve_hundred_tick_boundary_emits_only_real_technological_era_advances() {
 
     sim.tick();
 
-    assert_eq!(sim.current_era, "stone");
+    assert_eq!(sim.current_era, "battery-wire");
     assert_eq!(
         sim.history
             .era_history
             .iter()
             .map(|entry| entry.era.as_str())
             .collect::<Vec<_>>(),
-        vec!["stone"]
+        vec!["battery-wire"]
     );
     assert!(!sim
         .history
@@ -226,7 +226,7 @@ fn twelve_hundred_tick_boundary_emits_only_real_technological_era_advances() {
             .filter(|event| event.etype == "era")
             .map(|event| event.detail.as_str())
             .collect::<Vec<_>>(),
-        vec![format!("the stone era begins: {}", Era::Stone.flavour())]
+        vec![format!("the battery-wire era begins: {}", Era::Stone.flavour())]
     );
     assert!(!sim
         .headlines

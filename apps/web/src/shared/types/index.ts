@@ -896,6 +896,84 @@ export interface WorldState {
   carcasses?: CarcassInfo[]
   festivals?: FestivalInfo[]
   lineage_eras?: Array<{ lineage_id: string; era_name: string }> | Record<string, string>
+  /** Network companies (sim/network): factions, treasury, trust, admin log. */
+  network_companies?: {
+    admin_enabled: boolean
+    admin_log: { tick: number; actor: string; action: string; detail: string }[]
+    companies: {
+      id: string
+      kind: string
+      kind_label: string
+      lineage: string
+      name: string
+      owner: string
+      treasury: number
+      users: number
+      trust: number
+      score: number
+      defeated: boolean
+      founded_tick: number
+      population?: number
+      connected_users?: number
+      power_supply?: number
+      power_demand?: number
+      bandwidth?: number
+      bandwidth_used?: number
+      sites?: number
+      towns_connected?: number
+      has_datacenter?: boolean
+      has_ai_core?: boolean
+      has_gps?: boolean
+      has_satellite_uplink?: boolean
+      has_orbital_relay?: boolean
+      has_deep_space_relay?: boolean
+      gps_precision?: number
+      orbit_latency_ms?: number
+      incidents?: number
+      last_incident_tick?: number | null
+      last_incident_kind?: string
+      kept_promises?: number
+      betrayals?: number
+      patches_done?: number
+      spectrum_fees?: number
+      order?: string
+      strength?: string
+      weakness?: string
+    }[]
+    kinds: { slug: string; label: string; blurb: string; strength?: string; weakness?: string; taken: boolean }[]
+    buildings: { slug: string; label: string; cost?: number; power_use?: number; bandwidth?: number; range?: number }[]
+    relations?: {
+      a: string
+      b: string
+      relation: string
+      relation_label: string
+      trust: number
+      since_tick: number
+      until_tick: number | null
+      proposed: string | null
+      proposed_by: string
+    }[]
+    leaderboard?: {
+      rank: number
+      id: string
+      name: string
+      kind: string
+      score: number
+      connected_users: number
+      bandwidth: number
+      trust: number
+      defeated: boolean
+      owner: string
+    }[]
+    incidents?: { tick: number; company_id: string; company_name: string; kind: string; detail: string }[]
+    routes?: { a_company: string; b_company: string; a_town: number; b_town: number; bandwidth: number }[]
+    relation_kinds?: {
+      slug: string
+      label: string
+      needs_agreement: boolean
+      allows_hostility: boolean
+    }[]
+  }
   lineage_branches?: Record<string, string>
   /** Wealth Gini per tribe (0 even to 1 stark), for tribes of four or more. */
   lineage_inequality?: Array<{ lineage_id: string; gini: number; people: number }>

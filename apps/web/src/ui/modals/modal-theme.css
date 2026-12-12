@@ -169,3 +169,16 @@
     opacity: 0.8;
   }
 }
+
+/* Network command panel (slice 1). Scoped, plain layout. */
+.network-modal .network-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; align-items: center; }
+.network-modal .network-kinds { display: grid; gap: 6px; margin: 8px 0; }
+.network-modal .network-kinds label { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border: 1px solid rgba(128,128,128,.35); border-radius: 6px; cursor: pointer; }
+.network-modal .network-kinds label.taken { opacity: .45; cursor: not-allowed; }
+.network-modal .network-status { padding: 6px 8px; border-radius: 6px; background: rgba(64,160,255,.15); }
+.network-modal .network-note, .network-modal .network-log { font-size: .85em; opacity: .8; }
+.network-modal .network-hr { border: 0; border-top: 1px solid rgba(128,128,128,.3); margin: 12px 0; }
+
+/* Network relations rows. */
+.network-modal .network-rel { padding: 8px; margin: 8px 0; border: 1px solid rgba(128,128,128,.35); border-radius: 6px; }
+.network-modal .network-rel p { margin: 4px 0; }

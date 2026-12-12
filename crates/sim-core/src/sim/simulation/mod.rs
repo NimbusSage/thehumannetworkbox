@@ -118,6 +118,8 @@ pub struct Simulation {
     /// tiles today; future work can derive it from the historical
     /// spread of centroids.
     pub lineage_homes: HashMap<String, [i32; 3]>,
+    /// Player/AI network companies (see `sim/network`). Saved with the world.
+    pub network: crate::sim::network::CompanyState,
     pub lineage_eras: HashMap<crate::intern::Sym, super::era::Era>,
     pub lineage_era_since: HashMap<crate::intern::Sym, u64>,
     pub lineage_branches: HashMap<crate::intern::Sym, era_branches::LineageBranch>,
@@ -357,6 +359,7 @@ impl Simulation {
             pop_history: VecDeque::new(),
             lineage_centroid_history: HashMap::default(),
             lineage_homes: HashMap::default(),
+            network: crate::sim::network::CompanyState::default(),
             lineage_eras: HashMap::default(),
             lineage_era_since: HashMap::default(),
             lineage_branches: HashMap::default(),

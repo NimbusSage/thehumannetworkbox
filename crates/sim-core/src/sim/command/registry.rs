@@ -124,6 +124,17 @@ registry! {
     "guide" => Guide { lineage, strategy, duration_ticks } => cmd_guide(lineage, strategy, duration_ticks);
     "composite" => Composite { steps } => cmd_composite(steps);
     "set_difficulty" => SetDifficulty { level } => cmd_set_difficulty(level);
+    "found_company" => FoundCompany { x, y, kind, name, player } => cmd_found_company(x, y, kind, name, player);
+    "direct_order" => DirectOrder { company, player, kind, x, y, radius, ids } => cmd_direct_order(company, player, kind, x, y, radius, ids);
+    "civ_order" => CivOrder { company, player, order } => cmd_civ_order(company, player, order);
+    "build_for_company" => BuildForCompany { company, player, kind, x, y } => cmd_build_for_company(company, player, kind, x, y);
+    "admin_on" => AdminOn { actor } => cmd_admin_on(actor);
+    "admin_off" => AdminOff { actor } => cmd_admin_off(actor);
+    "refound_company" => RefoundCompany { player, x, y } => cmd_refound_company(player, x, y);
+    "set_relation" => SetRelation { company, player, other, relation } => cmd_set_relation(company, player, other, relation);
+    "decline_relation" => DeclineRelation { company, player, other } => cmd_decline_relation(company, player, other);
+    "hostile_act" => HostileAct { company, player, kind, target_company, building_id, x, y } => cmd_hostile_act(company, player, kind, target_company, building_id, x, y);
+    "add_ai_company" => AddAiCompany { x, y, kind, name } => cmd_add_ai_company(x, y, kind, name);
     "outbreak" => Outbreak { count, x, y, radius } => cmd_outbreak_any(count, x, y, radius);
 }
 

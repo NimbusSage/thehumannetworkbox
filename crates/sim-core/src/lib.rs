@@ -1,4 +1,5 @@
 #![allow(clippy::needless_range_loop)]
+#![recursion_limit = "256"]
 pub mod hashing;
 pub mod intern;
 pub mod math;
