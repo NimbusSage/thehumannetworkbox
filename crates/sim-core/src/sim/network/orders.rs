@@ -17,7 +17,8 @@ pub struct AdminLogEntry {
 /// and the act is refused while the bond holds.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct HostileAction {
-    /// Wire word: `raid`, `sabotage`, `botnet`, `power_cut`, `expose`.
+        /// Wire word: `raid`, `sabotage`, `botnet`, `power_cut`,
+    /// `expose`, `patch`, `audit`, `darknet`, `sell_kit`.
     pub kind: String,
     /// Target company id (or lineage, as elsewhere).
     pub target_company: String,
@@ -36,6 +37,10 @@ impl HostileAction {
             "botnet" | "ddos" => "botnet",
             "power_cut" | "cut_power" => "power_cut",
             "expose" => "expose",
+            "patch" | "repair_site" => "patch",
+            "audit" => "audit",
+            "darknet" | "onion" => "darknet",
+            "sell_kit" | "kit" => "sell_kit",
             _ => return None,
         })
     }

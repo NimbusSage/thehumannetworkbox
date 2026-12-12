@@ -233,7 +233,10 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
     setStatus(ok ? 'Proposal declined.' : 'Nothing to decline.')
   }
 
-  const hostile = async (other: string, kind: 'sabotage' | 'botnet' | 'power_cut' | 'raid' | 'expose') => {
+  const hostile = async (
+    other: string,
+    kind: 'sabotage' | 'botnet' | 'power_cut' | 'raid' | 'expose' | 'patch' | 'audit' | 'darknet' | 'sell_kit',
+  ) => {
     if (!mine) return
     const c = center()
     const ok = await sendSandboxCommand({
@@ -247,8 +250,8 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
     })
     setStatus(
       ok
-        ? 'Done. Watch trust and score fall.'
-        : 'Refused. You need war, rivalry or embargo first (break an alliance first if you have one).',
+        ? 'Done. Watch trust and score move.'
+        : 'Refused. Damage needs war, rivalry or embargo. Faction acts need the right company kind, no cooldown, and a damaged site (patch) or sites (audit).',
     )
   }
 
@@ -354,6 +357,9 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
             {mine.last_incident_kind ? ` (last: ${mine.last_incident_kind})` : ''} · Kept promises{' '}
             {mine.kept_promises ?? 0} · Betrayals {mine.betrayals ?? 0}
             {mine.patches_done ? ` · Patches done ${mine.patches_done}` : ''}
+            {mine.darknet_income ? ` · Darknet income ${mine.darknet_income}` : ''}
+            {mine.kit_sold ? ` · Kits sold ${mine.kit_sold}` : ''}
+            {mine.audits_done ? ` · Audits done ${mine.audits_done}` : ''}
             {mine.spectrum_fees ? ` · Spectrum fees ${mine.spectrum_fees}` : ''}
             {mine.strength ? (
               <>
@@ -422,6 +428,10 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
             centre first, then the hyperscale campus. GPS and space relays are also a path for every
             company: GPS first for precision, then satellite uplink, orbital relay, and deep-space
             relay for huge range at growing delay.
+          </p>
+          <p className="network-note">
+            Orders now bite: Expand coverage reaches 1/4 farther. Scout adds 1/10 bandwidth. Defend cuts attacks.
+            Research cuts faults and adds score. Sell capacity pays more. Hold/rest pays half.
           </p>
           <hr className="network-hr" />
           <h4>Add an AI rival company</h4>
@@ -528,9 +538,31 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
                     <button type="button" onClick={() => hostile(o.id, 'raid')} disabled={!hostileOk}>
                       Raid
                     </button>
-                    <button type="button" onClick={() => hostile(o.id, 'expose')}>
-                      Expose (White Hat)
-                    </button>
+                    {mine.kind === 'white_hat' ? (
+                      <>
+                        <button type="button" onClick={() => hostile(o.id, 'expose')}>
+                          Expose (White Hat)
+                        </button>
+                        <button type="button" onClick={() => hostile(o.id, 'patch')}>
+                          Patch most damaged site (White Hat)
+                        </button>
+                      </>
+                    ) : null}
+                    {mine.kind === 'regulator' ? (
+                      <button type="button" onClick={() => hostile(o.id, 'audit')}>
+                        Audit fee 25 (Regulator)
+                      </button>
+                    ) : null}
+                    {mine.kind === 'black_hat' ? (
+                      <button type="button" onClick={() => hostile(o.id, 'darknet')}>
+                        Darknet income (Black Hat)
+                      </button>
+                    ) : null}
+                    {mine.kind === 'vendor' ? (
+                      <button type="button" onClick={() => hostile(o.id, 'sell_kit')}>
+                        Sell kit 20 (Vendor)
+                      </button>
+                    ) : null}
                   </div>
                   {!hostileOk ? (
                     <p className="network-note">

@@ -234,8 +234,11 @@ impl Simulation {
                 b.owner_lineage = Some(lineage.clone().into());
                 // The building is paid for from the company treasury.
                 // Real catalog cost; vendors pay less for kit.
+                // Slice 5: a vendor ally or trade partner gives 1/5 off
+                // and is credited a kit sale.
                 if let Some((cost, _, _, _)) = super::building_stats(&kind) {
                     let mut pay: u64 = cost;
+                    let mut vendor_partner: Option<String> = None;
                     if let Some(c) = self.network.by_lineage(&lineage) {
                         if c.kind == CompanyKind::Vendor {
                             pay = (cost * 3) / 5;
@@ -246,8 +249,34 @@ impl Simulation {
                             pay = (cost + 1) / 2;
                         }
                     }
+                    if pay == cost {
+                        let my_id = self
+                            .network
+                            .by_lineage(&lineage)
+                            .map(|c| c.id.clone())
+                            .unwrap_or_default();
+                        if !my_id.is_empty() {
+                            for other in self.network.companies.iter() {
+                                if other.kind != CompanyKind::Vendor || other.defeated {
+                                    continue;
+                                }
+                                let rel = self.relation_between(&my_id, &other.id);
+                                if matches!(rel, Relation::Ally | Relation::TradePact) {
+                                    pay = (cost * 4) / 5;
+                                    vendor_partner = Some(other.id.clone());
+                                    break;
+                                }
+                            }
+                        }
+                    }
                     if let Some(c) = self.network.by_lineage_mut(&lineage) {
                         c.treasury = c.treasury.saturating_sub(pay);
+                    }
+                    if let Some(vid) = vendor_partner {
+                        if let Some(v) = self.network.companies.iter_mut().find(|c| c.id == vid) {
+                            v.kit_sold += 1;
+                            v.treasury = v.treasury.saturating_add(cost / 5);
+                        }
                     }
                 }
                 self.building_state_revision = self.building_state_revision.wrapping_add(1);
@@ -489,18 +518,157 @@ impl Simulation {
         if target.0 == my_id {
             return false;
         }
-        // Expose is a defensive, non-destructive act: always legal.
+        let my_kind = self
+            .network
+            .companies
+            .iter()
+            .find(|c| c.id == my_id)
+            .map(|c| c.kind);
+        let Some(my_kind) = my_kind else { return false };
+        // Expose is the white-hat move only; patch is white-hat only;
+        // audit is regulator only; darknet is black-hat only;
+        // sell_kit is vendor only. Wrong kind: refused.
+        let faction_act = match kind {
+            "expose" | "patch" => Some(CompanyKind::WhiteHat),
+            "audit" => Some(CompanyKind::Regulator),
+            "darknet" => Some(CompanyKind::BlackHat),
+            "sell_kit" => Some(CompanyKind::Vendor),
+            _ => None,
+        };
+        if let Some(want_kind) = faction_act {
+            if my_kind != want_kind {
+                return false;
+            }
+        }
+        // Expose/patch/audit/darknet/sell_kit are defensive or
+        // commercial acts: always legal, no hostility relation needed.
+        // Damage acts need rival, war or embargo.
         let relation = self.relation_between(&my_id, &target.0);
-        if kind != "expose" && !relation.allows_hostility() {
+        if faction_act.is_none() && !relation.allows_hostility() {
             return false;
         }
         let tick = self.tick_count;
+        // Cooldowns (slice 5): patch 1200, audit 1200, darknet 1800 ticks.
+        let cooldown_end = {
+            let c = self.network.companies.iter().find(|c| c.id == my_id);
+            match (kind, c) {
+                ("patch", Some(c)) => c.patch_until_tick,
+                ("audit", Some(c)) => c.audit_until_tick,
+                ("darknet", Some(c)) => c.darknet_until_tick,
+                _ => 0,
+            }
+        };
+        if kind == "patch" && cooldown_end > tick {
+            return false;
+        }
+        if kind == "audit" && cooldown_end > tick {
+            return false;
+        }
+        if kind == "darknet" && cooldown_end > tick {
+            return false;
+        }
         if kind == "expose" {
             if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == target.0) {
                 c.trust = (c.trust - 20.0).max(0.0);
             }
+            if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == my_id) {
+                c.trust = (c.trust + 3.0).min(100.0);
+            }
             let e = self.relation_entry_mut(&my_id, &target.0);
             e.trust = (e.trust - 10.0).max(0.0);
+            return true;
+        }
+        if kind == "darknet" {
+            let gain: u64 = 25;
+            if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == my_id) {
+                c.treasury = c.treasury.saturating_add(gain);
+                c.darknet_income += gain;
+                c.trust = (c.trust - 5.0).max(0.0);
+                c.darknet_until_tick = tick.saturating_add(1800);
+            }
+            let e = self.relation_entry_mut(&my_id, &target.0);
+            e.trust = (e.trust - 5.0).max(0.0);
+            return true;
+        }
+        if kind == "sell_kit" {
+            if !matches!(relation, Relation::Ally | Relation::TradePact | Relation::Truce | Relation::Neutral) {
+                return false;
+            }
+            let price: u64 = 20;
+            if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == my_id) {
+                c.treasury = c.treasury.saturating_add(price);
+                c.kit_sold += 1;
+            }
+            if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == target.0) {
+                c.treasury = c.treasury.saturating_sub(price);
+            }
+            return true;
+        }
+        if kind == "audit" {
+            let fee: u64 = 25;
+            let target_sites = self
+                .network
+                .companies
+                .iter()
+                .find(|c| c.id == target.0)
+                .map(|c| c.sites)
+                .unwrap_or(0);
+            if target_sites == 0 {
+                return false;
+            }
+            if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == target.0) {
+                c.treasury = c.treasury.saturating_sub(fee);
+            }
+            if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == my_id) {
+                c.treasury = c.treasury.saturating_add(fee);
+                c.spectrum_fees += fee;
+                c.audits_done += 1;
+                c.audit_until_tick = tick.saturating_add(1200);
+            }
+            let e = self.relation_entry_mut(&my_id, &target.0);
+            e.trust = (e.trust - 3.0).max(0.0);
+            return true;
+        }
+        if kind == "patch" {
+            // Heal the target company's most damaged site by 0.5.
+            // Self-patch is refused: target must be another company.
+            let idx = self
+                .buildings
+                .iter()
+                .enumerate()
+                .filter(|(_, b)| {
+                    b.owner_lineage.as_deref() == Some(target.1.as_str()) && b.damage > 0.0
+                })
+                .max_by(|a, b| a.1.damage.partial_cmp(&b.1.damage).unwrap_or(std::cmp::Ordering::Equal))
+                .map(|(i, _)| i);
+            let Some(idx) = idx else { return false };
+            {
+                let b = &mut self.buildings[idx];
+                b.damage = (b.damage - 0.5).clamp(0.0, 1.0);
+                if b.damage < 1.0 {
+                    b.ruined_at_tick = None;
+                }
+            }
+            self.building_state_revision = self.building_state_revision.wrapping_add(1);
+            let fee: u64 = if matches!(relation, Relation::Ally | Relation::TradePact) { 12 } else { 0 };
+            if fee > 0 {
+                if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == target.0) {
+                    c.treasury = c.treasury.saturating_sub(fee);
+                }
+                if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == my_id) {
+                    c.treasury = c.treasury.saturating_add(fee);
+                }
+            }
+            if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == my_id) {
+                c.patches_done += 1;
+                c.trust = (c.trust + 2.0).min(100.0);
+                c.patch_until_tick = tick.saturating_add(1200);
+            }
+            if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == target.0) {
+                c.trust = (c.trust + 3.0).min(100.0);
+            }
+            let e = self.relation_entry_mut(&my_id, &target.0);
+            e.trust = (e.trust + 4.0).min(100.0);
             return true;
         }
         // Find the building to hit: named id, else nearest site of the
@@ -613,9 +781,10 @@ impl Simulation {
             x: i32,
             y: i32,
             company: usize,
+            building: usize,
         }
         let mut site_list: Vec<SiteInfo> = Vec::new();
-        for b in self.buildings.iter() {
+        for (bi, b) in self.buildings.iter().enumerate() {
             if !b.is_operational() {
                 continue;
             }
@@ -630,6 +799,7 @@ impl Simulation {
                 x: b.x,
                 y: b.y,
                 company: ci,
+                building: bi,
             });
         }
         // Power and bandwidth per company.
@@ -710,6 +880,10 @@ impl Simulation {
             if has_deep_vec[i] {
                 cap = cap * 3 / 2;
             }
+            // Slice 5 order effect: explore (scout) raises bandwidth.
+            if self.network.companies[i].order == "explore" {
+                cap = cap * 11 / 10;
+            }
             let ratio_milli = if power_demand[i] == 0 {
                 1000
             } else if power_demand[i] <= power_supply[i] {
@@ -727,6 +901,10 @@ impl Simulation {
             for s in &site_list {
                 let (_c, _p, _bw, range) = super::building_stats(&s.slug).unwrap_or((0, 0, 0, 0));
                 let mut r = range;
+                // Slice 5 order effect: expand extends range by 1/4.
+                if self.network.companies[s.company].order == "expand" {
+                    r = range * 5 / 4;
+                }
                 if self.network.companies[s.company].kind == CompanyKind::CommunityMesh
                     && matches!(
                         s.slug.as_str(),
@@ -812,11 +990,13 @@ impl Simulation {
         let mut treasury_delta = vec![0i64; n];
         let mut patches = vec![0u64; n];
         let mut patch_fees = vec![0u64; n];
-        let mut repairable: Vec<usize> = Vec::new();
+        let mut repairable: Vec<(usize, usize)> = Vec::new();
         for s in site_list.iter() {
             let kind = self.network.companies[s.company].kind;
             // Base fault chance per tick. Harden roughly halves it.
             let harden = self.network.companies[s.company].order == "harden";
+            let defend = self.network.companies[s.company].order == "defend";
+            let research = self.network.companies[s.company].order == "research";
             let mut fault_milli: u64 = match kind {
                 CompanyKind::WhiteHat => 1,
                 CompanyKind::BlackHat => 8,
@@ -829,6 +1009,10 @@ impl Simulation {
             let precision_here = precision_vec[s.company];
             if precision_here > 0 {
                 fault_milli = fault_milli * (100 - precision_here) / 100;
+            }
+            // Slice 5 order effect: research adds 10 precision.
+            if research && fault_milli > 0 {
+                fault_milli = fault_milli * 90 / 100;
             }
             let roll: u64 = self.rng.random_range(0..1000);
             if roll < fault_milli {
@@ -852,13 +1036,14 @@ impl Simulation {
                 if kind == CompanyKind::BlackHat {
                     treasury_delta[s.company] += 20;
                 }
-                repairable.push(s.company);
+                repairable.push((s.company, s.building));
             }
             // Attack chance: rival black hats target sites. Halved
             // by a harden order. Two draws per site, always, so the
             // draw order never changes with state.
             let attack_roll: u64 = self.rng.random_range(0..1000);
-            let attack_milli: u64 = if harden { 1 } else { 2 };
+            // Slice 5 order effect: defend cuts attacks like harden.
+            let attack_milli: u64 = if harden || defend { 1 } else { 2 };
             if attack_roll < attack_milli {
                 let victim_name = self.network.companies[s.company].name.clone();
                 new_incidents.push(IncidentRecord {
@@ -872,16 +1057,30 @@ impl Simulation {
             }
         }
         // White hats repair one repairable site for a fee and trust.
+        // Slice 5: the repair also heals real building damage by 0.5.
+        let mut healed_buildings: Vec<usize> = Vec::new();
         for i in 0..n {
             if self.network.companies[i].kind != CompanyKind::WhiteHat {
                 continue;
             }
-            if let Some(victim) = repairable.first().copied() {
+            if let Some((victim, building)) = repairable.first().copied() {
                 patches[i] += 1;
                 patch_fees[i] += 10;
                 treasury_delta[victim] -= 10;
+                healed_buildings.push(building);
                 repairable.remove(0);
             }
+        }
+                for &bi in &healed_buildings {
+            if let Some(b) = self.buildings.get_mut(bi) {
+                b.damage = (b.damage - 0.5).clamp(0.0, 1.0);
+                if b.damage < 1.0 {
+                    b.ruined_at_tick = None;
+                }
+            }
+        }
+        if !healed_buildings.is_empty() {
+            self.building_state_revision = self.building_state_revision.wrapping_add(1);
         }
         // Spectrum fees: regulators tax wireless rivals.
         let mut spectrum = vec![0u64; n];
@@ -930,13 +1129,25 @@ impl Simulation {
             c.defeated = c.population == 0 && !c.defeated;
             // Revenue from served users, by kind.
             let base_income = (connected[i] / 10).min(60) as i64;
-            let income = match c.kind {
+            let mut income = match c.kind {
                 CompanyKind::Regulator => 0,
                 CompanyKind::BlackHat => base_income * 2,
                 CompanyKind::WhiteHat => base_income / 2,
                 CompanyKind::CommunityMesh => base_income * 3 / 4,
                 _ => base_income,
             };
+            // Slice 5 order effects on income.
+            match c.order.as_str() {
+                "trade" => {
+                    income = match c.kind {
+                        CompanyKind::Isp => income * 3 / 2,
+                        CompanyKind::Vendor => income * 5 / 4,
+                        _ => income * 5 / 4,
+                    };
+                }
+                "rest" => income = income / 2,
+                _ => {}
+            }
             let mut delta = income + treasury_delta[i] + patch_fees[i] as i64 + spectrum[i] as i64;
             if has_dc[i] {
                 delta += 10;
@@ -960,7 +1171,9 @@ impl Simulation {
                 c.trust = (c.trust - erode).max(0.0);
             }
             if c.kind == CompanyKind::CommunityMesh {
-                c.trust = (c.trust + 0.5).min(100.0);
+                // Slice 5: trust grows with towns served, min 0.5/tick.
+                let grow = 0.5 + (town_count[i] as f32) * 0.1;
+                c.trust = (c.trust + grow).min(100.0);
             }
             if delta >= 0 {
                 c.treasury = c.treasury.saturating_add(delta as u64);
@@ -970,11 +1183,17 @@ impl Simulation {
             c.patches_done += patches[i];
             c.spectrum_fees += spectrum[i];
             // Score: users, bandwidth, kept promises, minus incidents.
-            let gain: u64 = (connected[i] / 10)
+            let mut gain: u64 = (connected[i] / 10)
                 + (adjusted[i] / 20)
                 + (c.kept_promises.min(50))
                 + (c.trust.round() as u64) / 25
                 + precision_vec[i] / 10;
+            // Slice 5: research order adds score; patch and audit work counts.
+            if c.order == "research" {
+                gain += 8;
+            }
+            gain += patches[i];
+            gain += c.audits_done.min(20);
             if !c.defeated {
                 c.score = c.score.saturating_add(gain);
             }
@@ -1105,6 +1324,29 @@ impl Simulation {
                 } else {
                     "botnet"
                 };
+                let _ = self.cmd_hostile_act(
+                    my_id.clone(),
+                    owner.clone(),
+                    act.to_string(),
+                    other_id.clone(),
+                    None,
+                    None,
+                    None,
+                );
+                continue;
+            }
+            // Slice 5 faction acts, rotating by round so AI uses them:
+            // black hat darknet money, regulator audit, vendor kit sale.
+            // White hats patch from repairable faults in the tick itself;
+            // here a white hat exposes a black-hat rival.
+            let faction_act: Option<&str> = match kind {
+                CompanyKind::BlackHat if round % 4 == 1 => Some("darknet"),
+                CompanyKind::Regulator if round % 4 == 2 => Some("audit"),
+                CompanyKind::Vendor if round % 4 == 3 => Some("sell_kit"),
+                CompanyKind::WhiteHat if round % 4 == 0 => Some("expose"),
+                _ => None,
+            };
+            if let Some(act) = faction_act {
                 let _ = self.cmd_hostile_act(
                     my_id.clone(),
                     owner.clone(),
@@ -1539,5 +1781,112 @@ mod tests {
         assert!(c.has_gps);
         assert_eq!(c.gps_precision, 40);
         assert_eq!(c.orbit_latency_ms, 40);
+    }
+
+    #[test]
+    fn darknet_pays_black_hat_once_then_cools_down() {
+        let mut sim = Simulation::new(7);
+        sim.tick_count = 100;
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"black_hat","name":"Shade","player":"p1"}"#
+        ));
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":140.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p2"}"#
+        ));
+        let bh = sim.network.companies[0].id.clone();
+        let isp = sim.network.companies[1].id.clone();
+        let before = sim.network.companies[0].treasury;
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{bh}","player":"p1","kind":"darknet","target_company":"{isp}"}}"#
+        )));
+        assert_eq!(sim.network.companies[0].treasury, before + 25);
+        assert_eq!(sim.network.companies[0].darknet_income, 25);
+        // Cooldown: second call at same tick fails.
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{bh}","player":"p1","kind":"darknet","target_company":"{isp}"}}"#
+        )));
+        // ISP cannot use darknet or expose.
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{isp}","player":"p2","kind":"darknet","target_company":"{bh}"}}"#
+        )));
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{isp}","player":"p2","kind":"expose","target_company":"{bh}"}}"#
+        )));
+    }
+
+    #[test]
+    fn vendor_sell_kit_and_regulator_audit_transfer_treasury() {
+        let mut sim = Simulation::new(7);
+        sim.tick_count = 100;
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"vendor","name":"KitCo","player":"p1"}"#
+        ));
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":140.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p2"}"#
+        ));
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":180.0,"y":100.0,"kind":"regulator","name":"Rules","player":"p3"}"#
+        ));
+        let vendor = sim.network.companies[0].id.clone();
+        let isp = sim.network.companies[1].id.clone();
+        let reg = sim.network.companies[2].id.clone();
+        let v_before = sim.network.companies[0].treasury;
+        let i_before = sim.network.companies[1].treasury;
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{vendor}","player":"p1","kind":"sell_kit","target_company":"{isp}"}}"#
+        )));
+        assert_eq!(sim.network.companies[0].treasury, v_before + 20);
+        assert_eq!(sim.network.companies[1].treasury, i_before - 20);
+        // Audit fails with no sites, then works after one tick sets sites.
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{reg}","player":"p3","kind":"audit","target_company":"{isp}"}}"#
+        )));
+        sim.network.companies[1].sites = 2;
+        let r_before = sim.network.companies[2].treasury;
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{reg}","player":"p3","kind":"audit","target_company":"{isp}"}}"#
+        )));
+        assert_eq!(sim.network.companies[2].treasury, r_before + 25);
+        assert_eq!(sim.network.companies[2].audits_done, 1);
+        assert_eq!(sim.network.companies[2].spectrum_fees, 25);
+    }
+
+    #[test]
+    fn white_hat_patch_heals_damaged_site() {
+        let mut sim = Simulation::new(7);
+        sim.tick_count = 100;
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"white_hat","name":"Guard","player":"p1"}"#
+        ));
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":140.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p2"}"#
+        ));
+        let wh = sim.network.companies[0].id.clone();
+        let isp = sim.network.companies[1].id.clone();
+        let isp_lineage = sim.network.companies[1].lineage.clone();
+        let built = [(142, 102), (146, 102), (150, 108), (136, 110), (152, 96), (132, 92)]
+            .iter()
+            .any(|(x, y)| {
+                sim.apply_command_json(&format!(
+                    r#"{{"cmd":"build_for_company","company":"{isp}","player":"p2","kind":"tower","x":{x},"y":{y}}}"#
+                ))
+            });
+        assert!(built, "tower should fit near ISP home");
+        let idx = sim
+            .buildings
+            .iter()
+            .position(|b| b.owner_lineage.as_deref() == Some(isp_lineage.as_str()))
+            .unwrap();
+        sim.buildings[idx].damage = 0.8;
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{wh}","player":"p1","kind":"patch","target_company":"{isp}"}}"#
+        )));
+        assert!((sim.buildings[idx].damage - 0.3).abs() < 0.001);
+        assert_eq!(sim.network.companies[0].patches_done, 1);
+        // Cooldown blocks an instant second patch.
+        sim.buildings[idx].damage = 0.8;
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{wh}","player":"p1","kind":"patch","target_company":"{isp}"}}"#
+        )));
     }
 }

@@ -935,6 +935,9 @@ export interface WorldState {
       kept_promises?: number
       betrayals?: number
       patches_done?: number
+      darknet_income?: number
+      kit_sold?: number
+      audits_done?: number
       spectrum_fees?: number
       order?: string
       strength?: string

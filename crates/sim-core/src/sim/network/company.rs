@@ -194,6 +194,22 @@ pub struct Company {
     /// Standing civ order slug ("expand", "trade", ...), empty if none.
     #[serde(default)]
     pub order: String,
+    /// Slice 5 faction act cooldown end ticks (0 = ready now).
+    #[serde(default)]
+    pub patch_until_tick: u64,
+    #[serde(default)]
+    pub audit_until_tick: u64,
+    #[serde(default)]
+    pub darknet_until_tick: u64,
+    /// Money earned from the darknet act (black hat).
+    #[serde(default)]
+    pub darknet_income: u64,
+    /// Kit sales credited when a partner builds with a vendor discount.
+    #[serde(default)]
+    pub kit_sold: u64,
+    /// Audits done (regulator).
+    #[serde(default)]
+    pub audits_done: u64,
 }
 
 impl Company {
@@ -245,6 +261,12 @@ impl Company {
             patches_done: 0,
             spectrum_fees: 0,
             order: String::new(),
+            patch_until_tick: 0,
+            audit_until_tick: 0,
+            darknet_until_tick: 0,
+            darknet_income: 0,
+            kit_sold: 0,
+            audits_done: 0,
         }
     }
 }
@@ -368,6 +390,9 @@ pub fn company_json(state: &CompanyState) -> serde_json::Value {
             "patches_done": c.patches_done,
             "spectrum_fees": c.spectrum_fees,
             "order": c.order,
+            "darknet_income": c.darknet_income,
+            "kit_sold": c.kit_sold,
+            "audits_done": c.audits_done,
             "strength": c.kind.strength(),
             "weakness": c.kind.weakness(),
         })).collect::<Vec<_>>(),

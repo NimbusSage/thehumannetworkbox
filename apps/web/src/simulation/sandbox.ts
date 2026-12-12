@@ -93,7 +93,7 @@ export type SandboxCommand =
       cmd: 'hostile_act'
       company: string
       player: string
-      kind: 'raid' | 'sabotage' | 'botnet' | 'power_cut' | 'expose'
+      kind: 'raid' | 'sabotage' | 'botnet' | 'power_cut' | 'expose' | 'patch' | 'audit' | 'darknet' | 'sell_kit'
       target_company: string
       building_id?: number
       x?: number

@@ -238,3 +238,51 @@ works, and a browser join that shows the right player in the panel.
    sites with real effects, as above. Balance, art pass and
    cleanup continue in later slices. The sky layer (satellite
    objects, orbit paths, fog of war) is not built yet.
+
+## Powers per company kind and orders that bite (slice 5)
+
+Each kind now has one act the other kinds cannot do. The act needs
+the right kind. The sim refuses the act for other kinds.
+
+- **White Hat Security:** `expose` hurts a target trust only.
+  `patch` heals the most damaged site of another company by 0.5.
+  A patch needs a damaged site. An ally or trade partner pays 12
+  for a patch. Other targets pay 0. Patch waits 1200 ticks.
+- **Regulator / Standards Body:** `audit` takes 25 from a target.
+  A target needs at least one site. Audit waits 1200 ticks.
+  The fee goes to the regulator treasury and spectrum fees.
+- **Black Hat Collective:** `darknet` pays 25. It waits 1800 ticks.
+  It costs the black hat trust. A white hat in the world makes
+  black hat trust fall faster in the network tick.
+- **Hardware Vendor:** `sell_kit` takes 20 from a target and pays
+  the vendor 20. It works under Ally, Trade Pact, Truce, or Neutral.
+  It does not work under Rival, War, or Embargo. A vendor ally or
+  trade partner gives the buyer 1/5 off build cost, and the vendor
+  gets 1/5 of cost plus one kit sale.
+
+Standing orders now change the numbers in the network tick:
+
+- `expand`: range times 5/4 (one quarter more reach).
+- `defend`: attack chance per site falls to 1/1000 from 2/1000.
+- `trade`: ISP income times 3/2. Vendor and others times 5/4.
+- `research`: fault chance times 90/100. Score plus 8 per tick.
+- `explore`: bandwidth times 11/10.
+- `rest`: income halved.
+- `harden`: fault chance halved, as before.
+
+Community Mesh trust grows each network tick by 0.5 plus 0.1 per
+town served. A white hat patch in the tick also heals real damage
+by 0.5 on the repaired site.
+
+AI companies rotate one faction act per network tick round:
+white hat expose, black hat darknet, regulator audit, vendor
+sell kit. The AI acts obey the same kind and cooldown rules.
+
+Checks for slice 5: network tests 17 passed, 0 failed. The new
+tests cover darknet pay and cooldown, kind refusal, sell kit,
+audit site need and fee, patch heal and cooldown.
+
+Still not built, told plain: sky satellites, orbit paths, line of
+sight from orbit, and fog of war. Buildings are ground sites.
+Coverage is flat range from a ground site. Delay is a modelled
+number, not real per packet delay. Commands do not arrive late.
