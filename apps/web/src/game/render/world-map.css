@@ -19,6 +19,33 @@
 .fallen-marker:focus-visible {
   transform: translate(-50%, -50%) scale(1.25);
 }
+/* One sky satellite near its ground site: bright body, two blue wings (slice 8). */
+.satellite-marker {
+  position: absolute;
+  z-index: 10;
+  width: 22px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.satellite-marker-body {
+  position: absolute;
+  left: 8px;
+  top: 3px;
+  width: 6px;
+  height: 6px;
+  background: #e8f4ff;
+  box-shadow: 0 0 0 1px #203b40a0;
+}
+.satellite-marker-wing {
+  position: absolute;
+  top: 4px;
+  width: 7px;
+  height: 4px;
+  background: #3a6ea5;
+}
+.satellite-marker-wing-l { left: 0; }
+.satellite-marker-wing-r { right: 0; }
 .map2d-brush {
   display: none;
   pointer-events: none;

@@ -13,6 +13,7 @@ import { World2DErrorBoundary } from './World2DErrorBoundary'
 import { WorldMapHud } from './WorldMapHud'
 import { FamineTints } from './FamineTints'
 import { FallenMarkers } from './FallenMarkers'
+import { SatelliteMarkers } from './SatelliteMarkers'
 import { MapControls } from './MapControls'
 import { TerritoryHoverCard } from './hover/TerritoryHoverCard'
 import { ThingHoverCard } from './hover/ThingHoverCard'
@@ -378,6 +379,9 @@ export function WorldView({
       )}
       {mapReady && !viewFlags.hideUI && (
         <FallenMarkers world={world} cameraRef={cameraStateRef} viewport={dims} />
+      )}
+      {mapReady && !viewFlags.hideUI && (
+        <SatelliteMarkers world={world} cameraRef={cameraStateRef} viewport={dims} />
       )}
       {mapReady && !viewFlags.hideUI && (
         <TerritoryHoverCard

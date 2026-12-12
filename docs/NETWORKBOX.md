@@ -338,3 +338,21 @@ Still not built, told plain: satellites are drawn only on the 2D
 fallback map path. The main GPU map path does not draw them yet.
 There is still no fog of war, no line of sight from orbit, and no
 real per-packet delay. Commands do not arrive late.
+
+## Satellites on the main map path (slice 8)
+
+Satellites are now also drawn as small screen marks on the main map
+path, not only on the 2D fallback path. Each mark follows the camera
+like the fallen tribe marks. A mark is a bright body with two blue
+wing panels. It sits near the ground site, shifted by the ring
+angle. The mark title names the site kind, company, angle, height,
+and reach. No game rule reads the mark position.
+
+Checks for slice 8: a web unit test mounts the mark layer with one
+satellite and with an empty sky list. The test checks the kind tag
+and the title text. The type check must pass.
+
+Still not built, told plain: the mark is a screen element, not a
+game object in the GPU world. There is still no fog of war, no line
+of sight from orbit, and no real per-packet delay. Commands do not
+arrive late. The 2D fallback draw from slice 7 still works.
