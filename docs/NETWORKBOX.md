@@ -356,3 +356,21 @@ Still not built, told plain: the mark is a screen element, not a
 game object in the GPU world. There is still no fog of war, no line
 of sight from orbit, and no real per-packet delay. Commands do not
 arrive late. The 2D fallback draw from slice 7 still works.
+
+## Coverage rings and sight lines (slice 9)
+
+Each satellite mark now also shows two helpers on the map. A ring
+(a circle) is centred on the ground site. The ring diameter shows
+the reach in tiles. A sight line (a straight line) joins the ground
+site dot to the satellite mark. Both move with the camera, pan, and
+zoom. No game rule reads them. Coverage still comes from the ground
+site catalog range. This is a visual stand-in only.
+
+Checks for slice 9: the web unit test now also checks one ring and
+one sight line per satellite, with the kind tag. The type check
+must pass.
+
+Still not built, told plain: the ring is flat on the map. There is
+no orbit path, no line of sight block by hills or storms, no jam
+effect, and no fog of war (hidden map areas). Delay is still a
+modelled number. Commands do not arrive late.

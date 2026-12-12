@@ -53,6 +53,10 @@ describe('SatelliteMarkers', () => {
     )
     const marks = [...host.querySelectorAll('.satellite-marker')]
     expect(marks).toHaveLength(1)
+    expect(host.querySelectorAll('.satellite-coverage')).toHaveLength(1)
+    expect(host.querySelectorAll('.satellite-sightline')).toHaveLength(1)
+    expect(host.querySelector('.satellite-coverage')!.getAttribute('data-satellite-coverage')).toBe('satellite_uplink')
+    expect(host.querySelector('.satellite-sightline')!.getAttribute('data-satellite-sightline')).toBe('satellite_uplink')
     expect(marks[0]!.getAttribute('data-satellite-kind')).toBe('satellite_uplink')
     expect(marks[0]!.getAttribute('title')).toContain('Satellite uplink')
     expect(marks[0]!.getAttribute('title')).toContain('800 km')
