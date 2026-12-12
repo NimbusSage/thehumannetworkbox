@@ -286,3 +286,36 @@ Still not built, told plain: sky satellites, orbit paths, line of
 sight from orbit, and fog of war. Buildings are ground sites.
 Coverage is flat range from a ground site. Delay is a modelled
 number, not real per packet delay. Commands do not arrive late.
+
+## Sky fleet and slow links (slice 6)
+
+Each working space site now has a stand-in in the sky. One working
+`satellite_uplink`, `orbital_relay`, or `deep_space_relay` site puts
+one satellite in the sky list, owned by its company. The ground site
+stays the real asset: it still costs power, still breaks, and still
+pays income. The sky record adds three facts: height, reach, and a
+ring angle that moves as ticks pass.
+
+- `satellite_uplink`: height 800 km, reach 60 tiles, angle step 2
+  per tick (fast low ring).
+- `orbital_relay`: height 2000 km, reach 90 tiles, angle step 1
+  per tick.
+- `deep_space_relay`: height 35786 km, reach 140 tiles, angle step
+  0 (fixed over the world, like a geostationary relay).
+
+A slow space link now bites. When a company's modelled delay is
+180 ms or more, its town income falls by one quarter in that tick.
+A deep-space relay alone puts delay at 240 ms, so deep space trades
+income for reach. Adding more ground sites does not raise delay
+more: the numbers stack per kind, not per site.
+
+Checks for slice 6: network tests cover a sky record appearing for
+an uplink, its angle moving 600 ticks on, and a deep-space relay
+sitting higher and wider than an uplink with delay over the cut.
+The exactly-2-draws-per-site rule still holds: the sky derivation
+and the delay cut use no RNG draws.
+
+Still not built, told plain: satellites are stand-ins, not drawn on
+the map. There is no line of sight from orbit, no signal shadow, no
+fog of war, and no real per-packet delay. Commands do not arrive
+late. Coverage from the ground site is unchanged by the sky list.

@@ -970,6 +970,15 @@ export interface WorldState {
     }[]
     incidents?: { tick: number; company_id: string; company_name: string; kind: string; detail: string }[]
     routes?: { a_company: string; b_company: string; a_town: number; b_town: number; bandwidth: number }[]
+    satellites?: {
+      company_id: string
+      company_name: string
+      kind: string
+      label: string
+      angle_deg: number
+      altitude_km: number
+      coverage: number
+    }[]
     relation_kinds?: {
       slug: string
       label: string

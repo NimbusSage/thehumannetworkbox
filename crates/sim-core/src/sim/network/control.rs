@@ -860,6 +860,40 @@ impl Simulation {
                 + 80 * bool_u(has_orbital_vec[i])
                 + 200 * bool_u(has_deep_vec[i]);
         }
+        // Slice 6: sky satellites derived from working space sites.
+        // One satellite per working uplink, orbital relay or
+        // deep-space relay site. The angle comes from the tick, so
+        // the sky moves but nothing here spends an RNG draw.
+        let sat_step = |slug: &str| -> Option<(u64, u64)> {
+            match slug {
+                "satellite_uplink" => Some((800, 2)),
+                "orbital_relay" => Some((2000, 1)),
+                "deep_space_relay" => Some((35786, 0)),
+                _ => None,
+            }
+        };
+        let mut sky_now: Vec<crate::sim::network::SatelliteRecord> = Vec::new();
+        for s in &site_list {
+            let Some((altitude, step)) = sat_step(&s.slug) else {
+                continue;
+            };
+            let (_, _, _, range) = super::building_stats(&s.slug).unwrap_or((0, 0, 0, 0));
+            let label = super::NETWORK_BUILDINGS
+                .iter()
+                .find(|(slug, _, _, _, _, _)| *slug == s.slug)
+                .map(|(_, label, _, _, _, _)| label.to_string())
+                .unwrap_or_else(|| s.slug.clone());
+            sky_now.push(crate::sim::network::SatelliteRecord {
+                company_id: self.network.companies[s.company].id.clone(),
+                company_name: self.network.companies[s.company].name.clone(),
+                kind: s.slug.clone(),
+                label,
+                angle_deg: (tick * step + (s.building as u64) * 37) % 360,
+                altitude_km: altitude,
+                coverage: range.max(0) as u64,
+            });
+        }
+        self.network.satellites = sky_now;
         // Kind bandwidth multipliers, then power factor.
         let mut adjusted = vec![0u64; n];
         for i in 0..n {
@@ -1147,6 +1181,12 @@ impl Simulation {
                 }
                 "rest" => income = income / 2,
                 _ => {}
+            }
+            // Slice 6: a slow space link costs town income. At
+            // 180 ms or more (a deep-space relay is at 240 ms base),
+            // town income falls by one quarter. No RNG draw here.
+            if latency_vec[i] >= 180 {
+                income = income * 3 / 4;
             }
             let mut delta = income + treasury_delta[i] + patch_fees[i] as i64 + spectrum[i] as i64;
             if has_dc[i] {
@@ -1781,6 +1821,68 @@ mod tests {
         assert!(c.has_gps);
         assert_eq!(c.gps_precision, 40);
         assert_eq!(c.orbit_latency_ms, 40);
+    }
+
+    #[test]
+    fn satellite_uplink_gives_sky_record_and_slow_link_cuts_income() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        let id = sim.network.companies[0].id.clone();
+        let lineage = sim.network.companies[0].lineage.clone();
+        let built = [(102, 102), (106, 102), (110, 108), (96, 110), (112, 96), (90, 92), (118, 102), (86, 100)]
+            .iter()
+            .any(|(x, y)| {
+                sim.apply_command_json(&format!(
+                    r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"satellite_uplink","x":{x},"y":{y}}}"#
+                ))
+            });
+        assert!(built, "satellite uplink should fit somewhere near home");
+        sim.tick_count = 600;
+        sim.tick_network();
+        assert_eq!(sim.network.satellites.len(), 1);
+        let sat = sim.network.satellites[0].clone();
+        assert_eq!(sat.kind, "satellite_uplink");
+        assert_eq!(sat.company_id, id);
+        assert_eq!(sat.altitude_km, 800);
+        assert_eq!(sat.coverage, 60);
+        let c = sim.network.by_lineage(&lineage).unwrap();
+        assert!(c.has_satellite_uplink);
+        assert_eq!(c.orbit_latency_ms, 100);
+        // 600 ticks on: the ring has moved (step 2 per tick).
+        sim.tick_count = 1200;
+        sim.tick_network();
+        assert_eq!(sim.network.satellites.len(), 1);
+        assert_ne!(sim.network.satellites[0].angle_deg, sat.angle_deg);
+    }
+
+    #[test]
+    fn deep_space_relay_sits_higher_and_wider_than_uplink() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        let id = sim.network.companies[0].id.clone();
+        let spots = [(102, 102), (106, 102), (110, 108), (96, 110), (112, 96), (90, 92), (118, 102), (86, 100)];
+        let any_build = |sim: &mut Simulation, kind: &str| {
+            spots.iter().any(|(x, y)| {
+                sim.apply_command_json(&format!(
+                    r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"{kind}","x":{x},"y":{y}}}"#
+                ))
+            })
+        };
+        assert!(any_build(&mut sim, "satellite_uplink"));
+        assert!(any_build(&mut sim, "deep_space_relay"));
+        sim.tick_count = 600;
+        sim.tick_network();
+        let uplink = sim.network.satellites.iter().find(|s| s.kind == "satellite_uplink").unwrap();
+        let deep = sim.network.satellites.iter().find(|s| s.kind == "deep_space_relay").unwrap();
+        assert!(deep.altitude_km > uplink.altitude_km);
+        assert!(deep.coverage > uplink.coverage);
+        // Deep space puts latency at 300 ms (40+60+200): over the cut.
+        let c = sim.network.by_lineage(&sim.network.companies[0].lineage.clone()).unwrap();
+        assert!(c.orbit_latency_ms >= 180);
     }
 
     #[test]

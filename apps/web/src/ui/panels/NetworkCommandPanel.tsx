@@ -351,6 +351,7 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
             {mine.has_deep_space_relay ? ' · deep-space relay ✓' : ''}
             {(mine.gps_precision ?? 0) > 0 ? ` · GPS precision ${mine.gps_precision}` : ''}
             {(mine.orbit_latency_ms ?? 0) > 40 ? ` · space latency ${mine.orbit_latency_ms} ms` : ''}
+            {(mine.orbit_latency_ms ?? 0) >= 180 ? ' (slow link: town income cut by 1/4)' : ''}
             {mine.order ? ` · order: ${mine.order}` : ''}
             <br />
             Incidents {mine.incidents ?? 0}
@@ -433,6 +434,23 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
             Orders now bite: Expand coverage reaches 1/4 farther. Scout adds 1/10 bandwidth. Defend cuts attacks.
             Research cuts faults and adds score. Sell capacity pays more. Hold/rest pays half.
           </p>
+          {net.satellites && net.satellites.length > 0 ? (
+            <>
+              <h4>Sky fleet</h4>
+              <ul className="network-log">
+                {net.satellites.map((s, i) => (
+                  <li key={`${s.company_id}-${s.kind}-${i}`}>
+                    {s.label} — {s.company_name}: angle {s.angle_deg}°, height {s.altitude_km} km, reach{' '}
+                    {s.coverage} tiles
+                  </li>
+                ))}
+              </ul>
+              <p className="network-note">
+                Each satellite stands in for one working ground space site. The angle moves as time passes.
+                A slow link (180 ms or more, like deep space) cuts town income by 1/4.
+              </p>
+            </>
+          ) : null}
           <hr className="network-hr" />
           <h4>Add an AI rival company</h4>
           <div className="network-row">

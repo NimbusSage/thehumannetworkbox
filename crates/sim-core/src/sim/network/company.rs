@@ -286,6 +286,11 @@ pub struct CompanyState {
     pub incidents_log: Vec<IncidentRecord>,
     #[serde(default)]
     pub routes: Vec<PacketRoute>,
+    /// Sky satellites standing in for working space sites (slice 6).
+    /// Rebuilt from the buildings by `refresh_satellites`, so a save
+    /// keeps the last known sky list until the next network tick.
+    #[serde(default)]
+    pub satellites: Vec<SatelliteRecord>,
     /// True when a player has claimed the admin role. Admin god tools
     /// need this plus the per-session token checked by the host app.
     pub admin_enabled: bool,
@@ -314,6 +319,25 @@ pub struct PacketRoute {
     pub a_town: u32,
     pub b_town: u32,
     pub bandwidth: u64,
+}
+
+/// One satellite in the sky list (slice 6). Derived from a working
+/// space site: the ground site stays the real asset, this record is
+/// its sky stand-in with a height, a reach, and a moving angle.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SatelliteRecord {
+    pub company_id: String,
+    pub company_name: String,
+    /// Catalog slug of the ground site, e.g. `satellite_uplink`.
+    pub kind: String,
+    pub label: String,
+    /// Position on its ring, 0..360 degrees. Moves as ticks pass.
+    pub angle_deg: u64,
+    /// Height above the ground, for the panel list.
+    pub altitude_km: u64,
+    /// Reach in tiles, from the ground site catalog range.
+    pub coverage: u64,
 }
 
 impl CompanyState {
@@ -427,6 +451,11 @@ pub fn company_json(state: &CompanyState) -> serde_json::Value {
         "routes": state.routes.iter().map(|r| serde_json::json!({
             "a_company": r.a_company, "b_company": r.b_company,
             "a_town": r.a_town, "b_town": r.b_town, "bandwidth": r.bandwidth,
+        })).collect::<Vec<_>>(),
+        "satellites": state.satellites.iter().map(|s| serde_json::json!({
+            "company_id": s.company_id, "company_name": s.company_name,
+            "kind": s.kind, "label": s.label, "angle_deg": s.angle_deg,
+            "altitude_km": s.altitude_km, "coverage": s.coverage,
         })).collect::<Vec<_>>(),
     })
 }
