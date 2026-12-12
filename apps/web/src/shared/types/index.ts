@@ -978,6 +978,8 @@ export interface WorldState {
       angle_deg: number
       altitude_km: number
       coverage: number
+      ground_x?: number
+      ground_y?: number
     }[]
     relation_kinds?: {
       slug: string

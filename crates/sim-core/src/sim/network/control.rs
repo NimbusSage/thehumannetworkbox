@@ -891,6 +891,8 @@ impl Simulation {
                 angle_deg: (tick * step + (s.building as u64) * 37) % 360,
                 altitude_km: altitude,
                 coverage: range.max(0) as u64,
+                ground_x: s.x,
+                ground_y: s.y,
             });
         }
         self.network.satellites = sky_now;
@@ -1847,6 +1849,7 @@ mod tests {
         assert_eq!(sat.company_id, id);
         assert_eq!(sat.altitude_km, 800);
         assert_eq!(sat.coverage, 60);
+        assert!(sat.ground_x >= 0 && sat.ground_y >= 0, "satellite must carry its ground site position for the map draw");
         let c = sim.network.by_lineage(&lineage).unwrap();
         assert!(c.has_satellite_uplink);
         assert_eq!(c.orbit_latency_ms, 100);

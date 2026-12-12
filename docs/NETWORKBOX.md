@@ -319,3 +319,22 @@ Still not built, told plain: satellites are stand-ins, not drawn on
 the map. There is no line of sight from orbit, no signal shadow, no
 fog of war, and no real per-packet delay. Commands do not arrive
 late. Coverage from the ground site is unchanged by the sky list.
+
+## Satellites drawn on the map (slice 7)
+
+Each sky satellite now also carries the tile position of its ground
+space site. The 2D map painter draws a small pixel satellite near
+that site: a bright body with two blue wing panels. The offset from
+the site comes from the ring angle. A low uplink moves fast around
+its site. An orbital relay moves slower. A deep-space relay stays
+fixed. The draw is visual only. No game rule reads the drawn
+position, and coverage still comes from the ground site.
+
+Checks for slice 7: the sim test for the uplink sky record now also
+checks that the record carries a ground position. The web type
+check must pass for the two new number fields.
+
+Still not built, told plain: satellites are drawn only on the 2D
+fallback map path. The main GPU map path does not draw them yet.
+There is still no fog of war, no line of sight from orbit, and no
+real per-packet delay. Commands do not arrive late.

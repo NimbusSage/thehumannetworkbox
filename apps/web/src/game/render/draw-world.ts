@@ -5,10 +5,11 @@ import { draw_base } from './layers/base'
 import { draw_buildings } from './layers/buildings'
 import { draw_animals } from './layers/animals'
 import { draw_people } from './layers/people'
+import { draw_satellites } from './layers/satellites'
 
 /**
  * The 2D canvas painter, used only by the fallback for browsers without WebGL2 (the map runs on
- * xipjs everywhere else). It draws the ground, buildings, animals and people; weather, heat
+ * xipjs everywhere else). It draws the ground, buildings, animals, people and the sky fleet.
  * maps, effects and labels exist only on the xipjs path.
  */
 export function drawWorldOnCanvas(
@@ -27,4 +28,5 @@ export function drawWorldOnCanvas(
   draw_buildings(f)
   draw_animals(f)
   draw_people(f)
+  draw_satellites(f)
 }

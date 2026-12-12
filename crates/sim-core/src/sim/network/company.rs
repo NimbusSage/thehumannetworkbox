@@ -338,6 +338,11 @@ pub struct SatelliteRecord {
     pub altitude_km: u64,
     /// Reach in tiles, from the ground site catalog range.
     pub coverage: u64,
+    /// Ground site position in tiles (slice 7, for the map draw).
+    #[serde(default)]
+    pub ground_x: i32,
+    #[serde(default)]
+    pub ground_y: i32,
 }
 
 impl CompanyState {
@@ -456,6 +461,7 @@ pub fn company_json(state: &CompanyState) -> serde_json::Value {
             "company_id": s.company_id, "company_name": s.company_name,
             "kind": s.kind, "label": s.label, "angle_deg": s.angle_deg,
             "altitude_km": s.altitude_km, "coverage": s.coverage,
+            "ground_x": s.ground_x, "ground_y": s.ground_y,
         })).collect::<Vec<_>>(),
     })
 }
