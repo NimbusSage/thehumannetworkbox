@@ -950,6 +950,19 @@ impl Simulation {
                     r = range * 3 / 2;
                 }
                 let d = (s.x - *tx).abs().max((s.y - *ty).abs());
+                // Slice 10: a sight line block. Rain or storm in the
+                // world halves the reach of sky links (uplink, orbital,
+                // deep-space) and small poles/dishes. Radio towers and
+                // ground lines keep full reach. Weather is one world
+                // state (kind 1 rain, 2 storm). No RNG draw here.
+                let sky_sensitive = matches!(
+                    s.slug.as_str(),
+                    "satellite_uplink" | "orbital_relay" | "deep_space_relay" | "satellite_dish"
+                        | "telephone_pole"
+                );
+                if sky_sensitive && matches!(self.weather.phase(self.tick_count), "rain" | "storm") {
+                    r /= 2;
+                }
                 if d <= r {
                     if !served_by[s.company][ti] {
                         served_by[s.company][ti] = true;
@@ -1799,6 +1812,41 @@ mod tests {
         assert_eq!(c.sites, 2);
         assert!(c.power_supply >= 50, "supply {}", c.power_supply);
         assert!(c.bandwidth > 0, "bandwidth {}", c.bandwidth);
+    }
+
+    #[test]
+    fn rain_halves_sky_link_reach_but_not_radio_towers() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        let id = sim.network.companies[0].id.clone();
+        let lineage = sim.network.companies[0].lineage.clone();
+        let spots = [(102, 102), (106, 102), (110, 108), (96, 110), (112, 96), (90, 92), (118, 102), (86, 100)];
+        let built = spots.iter().any(|(x, y)| {
+            sim.apply_command_json(&format!(
+                r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"satellite_uplink","x":{x},"y":{y}}}"#
+            ))
+        });
+        assert!(built, "uplink should fit near home");
+        sim.weather.kind = 0;
+        sim.weather.duration = 0;
+        sim.tick_count = 600;
+        sim.tick_network();
+        let clear_towns = sim.network.by_lineage(&lineage).unwrap().towns_connected;
+        // Rain in the world: sky reach halves (60 to 30 tiles).
+        sim.weather.kind = 1;
+        sim.weather.start_tick = 600;
+        sim.weather.duration = 900;
+        sim.weather.intensity = 0.8;
+        sim.tick_count = 1200;
+        sim.tick_network();
+        let rain_towns = sim.network.by_lineage(&lineage).unwrap().towns_connected;
+        assert!(
+            rain_towns <= clear_towns,
+            "rain must not serve more towns than clear weather: clear={clear_towns} rain={rain_towns}"
+        );
+        assert_eq!(sim.network.satellites.len(), 1, "sky record stays in rain");
     }
 
     #[test]

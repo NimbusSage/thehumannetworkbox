@@ -374,3 +374,23 @@ Still not built, told plain: the ring is flat on the map. There is
 no orbit path, no line of sight block by hills or storms, no jam
 effect, and no fog of war (hidden map areas). Delay is still a
 modelled number. Commands do not arrive late.
+
+## Rain and storm block sky links (slice 10)
+
+Rain or storm in the world now weakens sky links. In the town
+reach rule, a satellite uplink, orbital relay, deep-space relay,
+satellite dish, or telephone pole gets half reach in rain or
+storm. Radio towers and ground lines keep full reach. Weather
+is one world state. It is not per tile. No random draw is spent.
+
+The coverage ring on the map still shows catalog reach. It does
+not shrink in rain yet. Income still comes from towns served.
+A deep-space relay in rain reaches 70 tiles, not 140.
+
+Checks for slice 10: network tests 20 passed. The new test
+builds an uplink, counts towns in clear weather, then sets rain
+and counts again. Rain towns must not exceed clear towns.
+
+Still not built, told plain: no hill block, no per tile weather,
+no jam act, and no fog of war yet. Delay is a modelled number.
+Commands do not arrive late.
