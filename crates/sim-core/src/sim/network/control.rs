@@ -900,6 +900,53 @@ impl Simulation {
         }
     }
 
+    /// Say one line in the shared room chat. The text is trimmed, capped
+    /// and stripped of control characters; the name is the speaker's
+    /// company right now.
+    pub(crate) fn cmd_chat(&mut self, player: String, text: String) -> bool {
+        let player = sanitize_player(&player);
+        let text: String = text.chars().filter(|c| !c.is_control()).take(200).collect();
+        let text = text.trim().to_string();
+        if text.is_empty() {
+            return false;
+        }
+        let name = self
+            .network
+            .companies
+            .iter()
+            .find(|c| c.owner == player && !c.defeated)
+            .map(|c| c.name.clone())
+            .unwrap_or_else(|| "Operator".to_string());
+        self.network.chat.push(crate::sim::network::ChatMessage {
+            tick: self.tick_count,
+            player,
+            name,
+            text,
+        });
+        if self.network.chat.len() > 50 {
+            let drop = self.network.chat.len() - 50;
+            self.network.chat.drain(..drop);
+        }
+        true
+    }
+
+    /// Rename your company. Names are short, trimmed and yours alone.
+    pub(crate) fn cmd_rename_company(&mut self, company: String, player: String, name: String) -> bool {
+        let player = sanitize_player(&player);
+        let Some(lineage) = self.owned_company_lineage(&company, &player) else {
+            return false;
+        };
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 40 {
+            return false;
+        }
+        if let Some(c) = self.network.by_lineage_mut(&lineage) {
+            c.name = name.to_string();
+            return true;
+        }
+        false
+    }
+
     fn owned_company_lineage(&self, company: &str, player: &str) -> Option<String> {
         let c = self
             .network
@@ -1128,6 +1175,39 @@ impl Simulation {
             });
         }
         self.network.satellites = sky_now;
+        // Shared power: allies, trade partners and merged networks cover
+        // each other's shortfall from surplus, in company order, so a
+        // small partner can run a site beside a big ally's power plant.
+        {
+            let mut surplus: Vec<u64> = (0..n)
+                .map(|i| power_supply[i].saturating_sub(power_demand[i]))
+                .collect();
+            for i in 0..n {
+                if power_supply[i] >= power_demand[i] {
+                    continue;
+                }
+                let mut need = power_demand[i] - power_supply[i];
+                for j in 0..n {
+                    if i == j || surplus[j] == 0 {
+                        continue;
+                    }
+                    let rel = self.relation_between(
+                        &self.network.companies[i].id,
+                        &self.network.companies[j].id,
+                    );
+                    if !matches!(rel, Relation::Ally | Relation::TradePact | Relation::Merge) {
+                        continue;
+                    }
+                    let take = need.min(surplus[j]);
+                    power_supply[i] += take;
+                    surplus[j] -= take;
+                    need -= take;
+                    if need == 0 {
+                        break;
+                    }
+                }
+            }
+        }
         // Kind bandwidth multipliers, then power factor.
         let mut adjusted = vec![0u64; n];
         for i in 0..n {
@@ -1863,6 +1943,10 @@ fn ai_build_choice(kind: CompanyKind, sites: usize, treasury: u64) -> &'static s
     }
     if sites >= 4 && treasury >= 180 {
         return "datacenter";
+    }
+    // A second site is power: every later site draws on it.
+    if sites == 1 {
+        return "substation";
     }
     match kind {
         CompanyKind::Vendor if sites % 3 == 2 => "factory",
@@ -3020,5 +3104,93 @@ mod tests {
             c.contract_target,
             c.contract_reward
         );
+    }
+
+    #[test]
+    fn chat_is_capped_and_rename_needs_ownership() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":130.0,"y":100.0,"kind":"vendor","name":"KitCo","player":"p2"}"#
+        ));
+        let a = sim.network.companies[0].id.clone();
+        assert!(sim.apply_command_json(r#"{"cmd":"chat","player":"p1","text":"hello room"}"#));
+        assert_eq!(sim.network.chat.len(), 1);
+        assert_eq!(sim.network.chat[0].name, "NetOne");
+        assert_eq!(sim.network.chat[0].text, "hello room");
+        assert!(!sim.apply_command_json(r#"{"cmd":"chat","player":"p1","text":"   "}"#));
+        for i in 0..60 {
+            assert!(sim.apply_command_json(&format!(
+                r#"{{"cmd":"chat","player":"p1","text":"m{i}"}}"#
+            )));
+        }
+        assert_eq!(sim.network.chat.len(), 50, "the log is capped");
+        assert_eq!(sim.network.chat.last().unwrap().text, "m59");
+        // Rename: the owner may, another player may not.
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"rename_company","company":"{a}","player":"p1","name":"Signal Co"}}"#
+        )));
+        assert_eq!(sim.network.companies[0].name, "Signal Co");
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"rename_company","company":"{a}","player":"p2","name":"Hijack"}}"#
+        )));
+        assert_eq!(sim.network.companies[0].name, "Signal Co");
+    }
+
+    #[test]
+    fn allies_share_power_so_a_partner_can_run_a_site() {
+        use crate::sim::buildings::Building;
+        use crate::sim::civ::civ_tick::town::Town;
+        use crate::sim::tech::buildings::BuildingKind;
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":130.0,"y":100.0,"kind":"vendor","name":"KitCo","player":"p2"}"#
+        ));
+        let (id1, l1) = {
+            let c = &sim.network.companies[0];
+            (c.id.clone(), c.lineage.clone())
+        };
+        let (id2, l2) = {
+            let c = &sim.network.companies[1];
+            (c.id.clone(), c.lineage.clone())
+        };
+        // p1 owns a power plant; p2 owns a tower that needs one unit.
+        let next = |sim: &Simulation| sim.buildings.iter().map(|b| b.id).max().unwrap_or(0) + 1;
+        let mut plant = Building::new(next(&sim), BuildingKind::PowerPlant, 100, 100, None, 0);
+        plant.owner_lineage = Some(l1.clone().into());
+        plant.condition = 1.0;
+        sim.buildings.push(plant);
+        let mut tower = Building::new(next(&sim), BuildingKind::Tower, 130, 100, None, 0);
+        tower.owner_lineage = Some(l2.clone().into());
+        tower.condition = 1.0;
+        sim.buildings.push(tower);
+        sim.towns.clear();
+        sim.towns.push(Town {
+            id: 9201,
+            lineage: l2.clone().into(),
+            center: [132, 100],
+            ..Default::default()
+        });
+        sim.weather.kind = 0;
+        sim.weather.duration = 0;
+        // Not allied yet: p2 has no power of its own, so no town is served.
+        sim.tick_count = 600;
+        sim.tick_network();
+        assert_eq!(sim.network.by_lineage(&l2).unwrap().towns_connected, 0);
+        // Ally: p1's surplus power covers p2's tower.
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"set_relation","company":"{id1}","player":"p1","other":"{id2}","relation":"ally"}}"#
+        )));
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"set_relation","company":"{id2}","player":"p2","other":"{id1}","relation":"ally"}}"#
+        )));
+        sim.tick_count = 1200;
+        sim.tick_network();
+        assert_eq!(sim.network.by_lineage(&l2).unwrap().towns_connected, 1);
     }
 }

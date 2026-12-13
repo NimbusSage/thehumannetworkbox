@@ -108,6 +108,8 @@ export type SandboxCommand =
       kind: 'fund' | 'teach'
       amount?: number
     }
+  | { cmd: 'chat'; player?: string; text: string }
+  | { cmd: 'rename_company'; company: string; player: string; name: string }
   | { cmd: 'tame'; x: number; y: number; radius?: number }
   | { cmd: 'family'; x: number; y: number }
   | { cmd: 'teleport'; x: number; y: number; radius?: number }

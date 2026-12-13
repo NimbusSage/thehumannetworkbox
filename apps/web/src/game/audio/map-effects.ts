@@ -73,6 +73,8 @@ const motifs = {
   hostile_act: [220, 147, 110],
   add_ai_company: [330, 262, 440, 587],
   support_company: [523, 659, 880],
+  chat: [880, 988],
+  rename_company: [494, 622, 740],
   inspireTribe: [440, 554, 880],
 } as const
 

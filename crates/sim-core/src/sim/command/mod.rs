@@ -729,6 +729,18 @@ pub enum Command {
         #[serde(default)]
         amount: Option<u64>,
     },
+    /// One line in the shared room chat.
+    Chat {
+        #[serde(default)]
+        player: String,
+        text: String,
+    },
+    /// Rename a company you own.
+    RenameCompany {
+        company: String,
+        player: String,
+        name: String,
+    },
     SetWorldMods {
         #[serde(default)]
         mods: Vec<world_mods::WorldMod>,

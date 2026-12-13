@@ -102,8 +102,17 @@ const EMBLEMS: Record<string, Emblem> = {
   },
 }
 
-export function KindEmblem({ kind, size = 14 }: { kind: string; size?: number }) {
-  const emblem = EMBLEMS[kind]
+/** What each organisation believes a network is for (see docs/LORE.md). */
+export const KIND_BELIEF: Record<string, string> = {
+  isp: 'Reach is power: connect everyone, charge for it.',
+  vendor: 'The network is what people hold.',
+  white_hat: 'The network must be trustworthy.',
+  black_hat: 'The network is a place to hide and exploit.',
+  community_mesh: 'The network belongs to the people near it.',
+  regulator: 'Someone must set the rules.',
+}
+
+export function KindEmblem({ kind, size = 14 }: { kind: string; size?: number }) {  const emblem = EMBLEMS[kind]
   if (!emblem) return null
   const h = emblem.rows.length
   const w = emblem.rows[0]?.length ?? 0

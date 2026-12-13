@@ -581,6 +581,12 @@ Review found real holes; this slice closes them.
   Long-range sites are stepping stones: a radio tower reaches 26, a
   satellite uplink 60, an undersea cable 220. Placement is a plan now, not a
   map-wide scatter.
+- **Shared power.** Allies, trade partners and merged networks cover each
+  other's power shortfall from surplus, in company order. A small partner can
+  run a site beside a big ally's plant.
+- **Room chat and company names.** A capped shared chat log rides the frame
+  (`chat`, 50 lines), and an owner can rename their company. Both are member
+  commands in rooms, so the server stamps the speaker from the token.
 - **Contracts give the company loop a goal.** Each company works one
   standing contract at a time (serve towns, run sites, connected people,
   credits earned, trust, an ally or merge, a satellite uplink). Meeting it

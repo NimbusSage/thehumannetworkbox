@@ -27,6 +27,8 @@ const SENT_OUTSIDE_THE_DOCK: &[(&str, &str)] = &[
     ("hostile_act", "the network command panel"),
     ("add_ai_company", "the network command panel"),
     ("support_company", "the network command panel"),
+    ("chat", "the network command panel"),
+    ("rename_company", "the network command panel"),
 ];
 
 fn dock_commands() -> Vec<Value> {

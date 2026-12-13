@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { WorldState } from '../../shared/types'
 import { sendSandboxCommand } from '../../simulation/commandBus'
 import { Modal } from '../modals/Modal'
-import { KindEmblem } from './kind-emblem'
+import { KIND_BELIEF, KindEmblem } from './kind-emblem'
 import { API_BASE } from '../../shared/config'
 import {
   buildRoomLink,
@@ -121,6 +121,9 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
   const [buildKind, setBuildKind] = useState('datacenter')
   const [buildX, setBuildX] = useState('')
   const [buildY, setBuildY] = useState('')
+  const [renameOpen, setRenameOpen] = useState(false)
+  const [renameTo, setRenameTo] = useState('')
+  const [chatText, setChatText] = useState('')
   const [status, setStatus] = useState<string | null>(null)
 
   const center = () => {
@@ -209,6 +212,25 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
     setStatus('No free spot there. Try another x/y (undersea cables need water).')
   }
 
+  const rename = async () => {
+    if (!mine || !renameTo.trim()) return
+    const ok = await sendSandboxCommand({
+      cmd: 'rename_company',
+      company: mine.id,
+      player: PLAYER,
+      name: renameTo.trim(),
+    })
+    setStatus(ok ? 'Renamed.' : 'Could not rename.')
+    if (ok) setRenameOpen(false)
+  }
+
+  const say = async () => {
+    const text = chatText.trim()
+    if (!text) return
+    const ok = await sendSandboxCommand({ cmd: 'chat', player: PLAYER, text })
+    if (ok) setChatText('')
+  }
+
   const others = (net?.companies ?? []).filter((c) => mine && c.id !== mine.id)
   const homeTown = mine ? world?.towns?.find((t) => t.lineage_id === mine.lineage) : undefined
   const contractPct = Math.min(
@@ -271,8 +293,7 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
     setStatus(ok ? 'Proposal declined.' : 'Nothing to decline.')
   }
 
-  const support = async (other: string, kind: 'fund' | 'teach') => {
-    if (!mine) return
+  const support = async (other: string, kind: 'fund' | 'teach') => {    if (!mine) return
     const ok = await sendSandboxCommand({
       cmd: 'support_company',
       company: mine.id,
@@ -410,7 +431,16 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
       ) : mine ? (
         <>
           <p>
-            <KindEmblem kind={mine.kind} /> <b>{mine.name}</b> — {mine.kind_label}
+            <KindEmblem kind={mine.kind} /> <b>{mine.name}</b> — {mine.kind_label}{' '}
+            <button
+              type="button"
+              onClick={() => {
+                setRenameOpen((open) => !open)
+                setRenameTo(mine.name)
+              }}
+            >
+              Rename
+            </button>
             <br />
             Treasury {mine.treasury} · Users {mine.connected_users ?? mine.users} · Trust{' '}
             {Math.round(mine.trust)} · Score {mine.score}
@@ -454,6 +484,19 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
               </>
             ) : null}
           </p>
+          {renameOpen ? (
+            <div className="network-row">
+              <input
+                value={renameTo}
+                onChange={(e) => setRenameTo(e.target.value)}
+                maxLength={40}
+                placeholder="New company name"
+              />
+              <button type="button" onClick={rename}>
+                Save name
+              </button>
+            </div>
+          ) : null}
           {mine.contract_label ? (
             <div
               className="network-progress"
@@ -778,6 +821,12 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
                   {k.taken ? ' (taken)' : ''}
                   <br />
                   {k.blurb}
+                  {KIND_BELIEF[k.slug] ? (
+                    <>
+                      <br />
+                      <i>“{KIND_BELIEF[k.slug]}”</i>
+                    </>
+                  ) : null}
                 </span>
               </label>
             ))}
@@ -798,6 +847,30 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
 
       {net ? (
         <>
+          <hr className="network-hr" />
+          <h4>Room chat</h4>
+          <ul className="network-log">
+            {(net.chat ?? []).slice(-12).map((m, i) => (
+              <li key={`${m.tick}-${i}`}>
+                <b>{m.name}</b> ({m.player}): {m.text}
+              </li>
+            ))}
+            {(net.chat ?? []).length === 0 ? <li>No messages yet.</li> : null}
+          </ul>
+          <div className="network-row">
+            <input
+              value={chatText}
+              onChange={(e) => setChatText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void say()
+              }}
+              placeholder="Say something to the room"
+              maxLength={200}
+            />
+            <button type="button" onClick={say}>
+              Send
+            </button>
+          </div>
           <hr className="network-hr" />
           <p>
             All companies:{' '}

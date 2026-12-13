@@ -11,8 +11,8 @@ pub mod orders;
 pub mod relations;
 
 pub use company::{
-    company_json, Company, CompanyKind, CompanyState, IncidentRecord, PacketRoute, SatelliteRecord,
-    SeenCircle,
+    company_json, ChatMessage, Company, CompanyKind, CompanyState, IncidentRecord, PacketRoute,
+    SatelliteRecord, SeenCircle,
 };
 pub use control::NetworkState;
 pub use orders::{AdminLogEntry, CivOrder, DirectOrder, HostileAction};

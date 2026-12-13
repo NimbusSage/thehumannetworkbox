@@ -60,6 +60,8 @@ const MEMBER_CMDS: &[&str] = &[
     "decline_relation",
     "hostile_act",
     "support_company",
+    "chat",
+    "rename_company",
 ];
 /// Commands only the room host (the room creator) may send.
 const HOST_CMDS: &[&str] = &["admin_on", "admin_off", "add_ai_company"];

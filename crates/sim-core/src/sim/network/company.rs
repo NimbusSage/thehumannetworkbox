@@ -311,6 +311,9 @@ pub struct CompanyState {
     pub incidents_log: Vec<IncidentRecord>,
     #[serde(default)]
     pub routes: Vec<PacketRoute>,
+    /// Recent room chat, oldest first, capped. Shared with every player.
+    #[serde(default)]
+    pub chat: Vec<ChatMessage>,
     /// Sky satellites standing in for working space sites (slice 6).
     /// Rebuilt from the buildings by `refresh_satellites`, so a save
     /// keeps the last known sky list until the next network tick.
@@ -337,6 +340,17 @@ pub struct CompanyState {
     /// Public log of admin actions (shown to every player).
     pub admin_log: Vec<crate::sim::network::AdminLogEntry>,
     pub next_company_seq: u64,
+}
+
+/// One chat line in a shared world. Player ids come from the room token;
+/// the name is the speaker's company at the time.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChatMessage {
+    pub tick: u64,
+    pub player: String,
+    pub name: String,
+    pub text: String,
 }
 
 /// One fault or attack a company suffered, kept short for the panel.
@@ -549,6 +563,9 @@ pub fn company_json(state: &CompanyState) -> serde_json::Value {
         })).collect::<Vec<_>>(),
         "explored": state.explored_circles.iter().map(|s| serde_json::json!({
             "company_id": s.company_id, "x": s.x, "y": s.y, "r": s.radius,
+        })).collect::<Vec<_>>(),
+        "chat": state.chat.iter().skip(state.chat.len().saturating_sub(30)).map(|m| serde_json::json!({
+            "tick": m.tick, "player": m.player, "name": m.name, "text": m.text,
         })).collect::<Vec<_>>(),
     })
 }
