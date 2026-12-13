@@ -138,6 +138,7 @@ registry! {
     "support_company" => SupportCompany { company, player, target_company, kind, amount } => cmd_support_company(company, player, target_company, kind, amount);
     "chat" => Chat { player, text } => cmd_chat(player, text);
     "rename_company" => RenameCompany { company, player, name } => cmd_rename_company(company, player, name);
+    "upgrade_infra" => UpgradeInfra { company, player } => cmd_upgrade_infra(company, player);
     "outbreak" => Outbreak { count, x, y, radius } => cmd_outbreak_any(count, x, y, radius);
 }
 

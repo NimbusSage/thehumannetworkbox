@@ -110,6 +110,7 @@ export type SandboxCommand =
     }
   | { cmd: 'chat'; player?: string; text: string }
   | { cmd: 'rename_company'; company: string; player: string; name: string }
+  | { cmd: 'upgrade_infra'; company: string; player: string }
   | { cmd: 'tame'; x: number; y: number; radius?: number }
   | { cmd: 'family'; x: number; y: number }
   | { cmd: 'teleport'; x: number; y: number; radius?: number }

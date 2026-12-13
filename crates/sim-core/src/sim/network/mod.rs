@@ -108,6 +108,15 @@ pub fn build_unlock_sites(slug: &str) -> u64 {
     }
 }
 
+/// Price of the next infrastructure level, or None at the cap.
+pub fn infra_upgrade_cost(level: u64) -> Option<u64> {
+    if level >= 5 {
+        None
+    } else {
+        Some(150 + 100 * level)
+    }
+}
+
 /// Stats for one catalog slug, if any.
 pub fn building_stats(slug: &str) -> Option<(u64, i64, u64, i32)> {    NETWORK_BUILDINGS
         .iter()

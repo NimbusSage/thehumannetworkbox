@@ -953,6 +953,27 @@ impl Simulation {
         false
     }
 
+    /// Buy the next company-wide infrastructure level: every site gets
+    /// more bandwidth and reach, at a rising price.
+    pub(crate) fn cmd_upgrade_infra(&mut self, company: String, player: String) -> bool {
+        let player = sanitize_player(&player);
+        let Some(lineage) = self.owned_company_lineage(&company, &player) else {
+            return false;
+        };
+        let Some(c) = self.network.by_lineage_mut(&lineage) else {
+            return false;
+        };
+        let Some(cost) = super::infra_upgrade_cost(c.infra_level) else {
+            return false;
+        };
+        if c.treasury < cost {
+            return false;
+        }
+        c.treasury -= cost;
+        c.infra_level += 1;
+        true
+    }
+
     fn owned_company_lineage(&self, company: &str, player: &str) -> Option<String> {
         let c = self
             .network
@@ -1086,6 +1107,8 @@ impl Simulation {
             site_counts[s.company] += 1;
             let cost_stats = super::building_stats(&s.slug);
             let (_cost, power, bw, _range) = cost_stats.unwrap_or((0, 0, 0, 0));
+            // Company-wide infrastructure level: +10% bandwidth per level.
+            let bw = bw * (10 + self.network.companies[s.company].infra_level) / 10;
             if power < 0 {
                 power_supply[s.company] += (-power) as u64;
             } else {
@@ -1152,6 +1175,7 @@ impl Simulation {
                 continue;
             };
             let (_, _, _, range) = super::building_stats(&s.slug).unwrap_or((0, 0, 0, 0));
+            let range = range + 2 * self.network.companies[s.company].infra_level as i32;
             let label = super::NETWORK_BUILDINGS
                 .iter()
                 .find(|(slug, _, _, _, _, _)| *slug == s.slug)
@@ -1272,6 +1296,7 @@ impl Simulation {
                 {
                     r = range * 3 / 2;
                 }
+                r += 2 * self.network.companies[s.company].infra_level as i32;
                 let d = (s.x - *tx).abs().max((s.y - *ty).abs());
                 // Slice 10: a sight line block. Rain or storm in the
                 // world halves the reach of sky links (uplink, orbital,
@@ -1350,6 +1375,7 @@ impl Simulation {
                 {
                     r = range * 3 / 2;
                 }
+                r += 2 * self.network.companies[s.company].infra_level as i32;
                 let sky_sensitive = matches!(
                     s.slug.as_str(),
                     "satellite_uplink"
@@ -3279,5 +3305,48 @@ mod tests {
         assert!(!build(&mut sim), "deep space is locked at 0 sites");
         sim.network.companies[0].sites = 12;
         assert!(build(&mut sim), "and open at 12 sites");
+    }
+
+    #[test]
+    fn infrastructure_upgrades_cost_and_boost_the_whole_network() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        let id = sim.network.companies[0].id.clone();
+        sim.network.companies[0].treasury = 1000;
+        let spots = [(102, 102), (106, 102), (110, 108), (96, 110), (112, 96), (90, 92)];
+        let built = spots.iter().any(|(x, y)| {
+            sim.apply_command_json(&format!(
+                r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"tower","x":{x},"y":{y}}}"#
+            ))
+        });
+        assert!(built);
+        // A power plant, placed directly so the test is about the upgrade.
+        use crate::sim::buildings::Building;
+        use crate::sim::tech::buildings::BuildingKind;
+        let next = sim.buildings.iter().map(|b| b.id).max().unwrap_or(0) + 1;
+        let mut plant = Building::new(next, BuildingKind::PowerPlant, 100, 100, None, 0);
+        plant.owner_lineage = Some(sim.network.companies[0].lineage.clone().into());
+        plant.condition = 1.0;
+        sim.buildings.push(plant);
+        sim.tick_count = 600;
+        sim.tick_network();
+        let bandwidth0 = sim.network.companies[0].bandwidth;
+        let before = sim.network.companies[0].treasury;
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"upgrade_infra","company":"{id}","player":"p1"}}"#
+        )));
+        assert_eq!(sim.network.companies[0].infra_level, 1);
+        assert_eq!(sim.network.companies[0].treasury, before - 150);
+        sim.tick_count = 1200;
+        sim.tick_network();
+        assert!(sim.network.companies[0].bandwidth > bandwidth0);
+        // The cap holds.
+        sim.network.companies[0].infra_level = 5;
+        sim.network.companies[0].treasury = 10_000;
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"upgrade_infra","company":"{id}","player":"p1"}}"#
+        )));
     }
 }

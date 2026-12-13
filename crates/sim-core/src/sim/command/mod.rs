@@ -741,6 +741,11 @@ pub enum Command {
         player: String,
         name: String,
     },
+    /// Buy the next company-wide infrastructure level for a company you own.
+    UpgradeInfra {
+        company: String,
+        player: String,
+    },
     SetWorldMods {
         #[serde(default)]
         mods: Vec<world_mods::WorldMod>,

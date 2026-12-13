@@ -75,6 +75,7 @@ const motifs = {
   support_company: [523, 659, 880],
   chat: [880, 988],
   rename_company: [494, 622, 740],
+  upgrade_infra: [330, 440, 554, 740],
   inspireTribe: [440, 554, 880],
 } as const
 

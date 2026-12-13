@@ -228,6 +228,10 @@ pub struct Company {
     pub contract_reward: u64,
     #[serde(default)]
     pub contracts_done: u64,
+    /// Company-wide infrastructure level (0..=5): each level adds
+    /// bandwidth and reach to every site. Bought with `upgrade_infra`.
+    #[serde(default)]
+    pub infra_level: u64,
 }
 
 impl Company {
@@ -292,6 +296,7 @@ impl Company {
             contract_target: 0,
             contract_reward: 0,
             contracts_done: 0,
+            infra_level: 0,
         }
     }
 }
@@ -516,6 +521,8 @@ pub fn company_json(state: &CompanyState) -> serde_json::Value {
             "contract_target": c.contract_target,
             "contract_reward": c.contract_reward,
             "contracts_done": c.contracts_done,
+            "infra_level": c.infra_level,
+            "infra_next_cost": crate::sim::network::infra_upgrade_cost(c.infra_level),
             "strength": c.kind.strength(),
             "weakness": c.kind.weakness(),
         })).collect::<Vec<_>>(),

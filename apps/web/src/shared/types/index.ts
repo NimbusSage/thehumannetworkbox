@@ -946,6 +946,8 @@ export interface WorldState {
       contract_target?: number
       contract_reward?: number
       contracts_done?: number
+      infra_level?: number
+      infra_next_cost?: number | null
       strength?: string
       weakness?: string
     }[]

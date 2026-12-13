@@ -229,6 +229,12 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
     if (ok) setRenameOpen(false)
   }
 
+  const upgradeInfra = async () => {
+    if (!mine) return
+    const ok = await sendSandboxCommand({ cmd: 'upgrade_infra', company: mine.id, player: PLAYER })
+    setStatus(ok ? 'Infrastructure upgraded: every site reaches a little further.' : 'Could not upgrade: the next level needs more credits.')
+  }
+
   const say = async () => {
     const text = chatText.trim()
     if (!text) return
@@ -508,6 +514,16 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
               </button>
             </div>
           ) : null}
+          <div className="network-row">
+            <span>Infrastructure level {mine.infra_level ?? 0}/5</span>
+            {mine.infra_next_cost != null ? (
+              <button type="button" onClick={upgradeInfra}>
+                Upgrade ({mine.infra_next_cost} credits)
+              </button>
+            ) : (
+              <span>maxed</span>
+            )}
+          </div>
           {mine.contract_label ? (
             <div
               className="network-progress"

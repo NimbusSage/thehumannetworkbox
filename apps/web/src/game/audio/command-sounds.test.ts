@@ -115,6 +115,7 @@ const commands = [
   'support_company',
   'chat',
   'rename_company',
+  'upgrade_infra',
 ] as const satisfies readonly SandboxCommand['cmd'][]
 const complete: Exclude<SandboxCommand['cmd'], (typeof commands)[number]> extends never ? true : false = true
 it('gives every sandbox command its own audible signature', () => {
