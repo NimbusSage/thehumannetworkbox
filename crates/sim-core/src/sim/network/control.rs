@@ -1398,14 +1398,19 @@ impl Simulation {
         }
         // Town residents. Bandwidth use was already counted while a
         // town was admitted against each company's spare capacity.
+        // When several companies serve one town its people are split
+        // between them, so two networks cannot both bill the whole town.
         let mut connected = vec![0u64; n];
         let mut town_count = vec![0u64; n];
         for (ti, (_, _l, _x, _y, residents)) in towns.iter().enumerate() {
-            for i in 0..n {
-                if served_by[i][ti] {
-                    connected[i] += *residents;
-                    town_count[i] += 1;
-                }
+            let servers: Vec<usize> = (0..n).filter(|i| served_by[*i][ti]).collect();
+            if servers.is_empty() {
+                continue;
+            }
+            let share = residents / servers.len() as u64;
+            for i in servers {
+                connected[i] += share;
+                town_count[i] += 1;
             }
         }
         // Routes between served towns (first town of each pair).
@@ -3192,5 +3197,49 @@ mod tests {
         sim.tick_count = 1200;
         sim.tick_network();
         assert_eq!(sim.network.by_lineage(&l2).unwrap().towns_connected, 1);
+    }
+
+    #[test]
+    fn a_shared_town_is_split_between_serving_companies() {
+        use crate::sim::buildings::Building;
+        use crate::sim::civ::civ_tick::town::{town_residents, Town};
+        use crate::sim::tech::buildings::BuildingKind;
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":130.0,"y":100.0,"kind":"vendor","name":"KitCo","player":"p2"}"#
+        ));
+        let (l1, l2) = (
+            sim.network.companies[0].lineage.clone(),
+            sim.network.companies[1].lineage.clone(),
+        );
+        let mut add = |sim: &mut Simulation, kind, x, y, lineage: &str| {
+            let id = sim.buildings.iter().map(|b| b.id).max().unwrap_or(0) + 1;
+            let mut b = Building::new(id, kind, x, y, None, 0);
+            b.owner_lineage = Some(lineage.into());
+            b.condition = 1.0;
+            sim.buildings.push(b);
+        };
+        add(&mut sim, BuildingKind::PowerPlant, 100, 100, &l1);
+        add(&mut sim, BuildingKind::Tower, 105, 100, &l1);
+        add(&mut sim, BuildingKind::PowerPlant, 120, 100, &l2);
+        add(&mut sim, BuildingKind::Tower, 115, 100, &l2);
+        sim.towns.clear();
+        sim.towns.push(Town {
+            id: 9202,
+            lineage: l1.clone().into(),
+            center: [110, 100],
+            ..Default::default()
+        });
+        sim.weather.kind = 0;
+        sim.weather.duration = 0;
+        let residents = town_residents(&sim).get(&9202).copied().unwrap_or(0) as u64;
+        assert!(residents >= 2, "the town has people, got {residents}");
+        sim.tick_count = 600;
+        sim.tick_network();
+        assert_eq!(sim.network.by_lineage(&l1).unwrap().connected_users, residents / 2);
+        assert_eq!(sim.network.by_lineage(&l2).unwrap().connected_users, residents / 2);
     }
 }

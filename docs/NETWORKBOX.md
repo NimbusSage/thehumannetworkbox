@@ -581,6 +581,9 @@ Review found real holes; this slice closes them.
   Long-range sites are stepping stones: a radio tower reaches 26, a
   satellite uplink 60, an undersea cable 220. Placement is a plan now, not a
   map-wide scatter.
+- **A shared town is split.** When several companies serve one town its
+  residents are divided between them, so two networks cannot both bill the
+  same people.
 - **Shared power.** Allies, trade partners and merged networks cover each
   other's power shortfall from surplus, in company order. A small partner can
   run a site beside a big ally's plant.
