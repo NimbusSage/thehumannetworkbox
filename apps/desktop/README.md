@@ -1,4 +1,4 @@
-# The Human Box — Desktop
+# The Human Network Box — Desktop
 
 A cross-platform desktop app that runs the Rust simulation binary on the
 user's machine and points a bundled copy of the client at its loopback API.
@@ -89,7 +89,7 @@ What users see, and how to bypass:
 - **macOS** — "app is damaged" / "unidentified developer".
   Either run the one-liner from the root README, or manually:
   ```bash
-  xattr -dr com.apple.quarantine "/Applications/The Human Box.app"
+  xattr -dr com.apple.quarantine "/Applications/The Human Network Box.app"
   ```
 - **Windows** — SmartScreen warning. Click "More info" → "Run anyway".
 - **Linux** — nothing to bypass; just `chmod +x` the AppImage.

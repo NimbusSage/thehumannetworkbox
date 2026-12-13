@@ -64,7 +64,7 @@ export function assertExportOutsideDataRoot(
 ): void {
   if (rootsOverlap(dataRoot, destination)) {
     throw new Error(
-      "world exports must be saved outside The Human Box data folder",
+      "world exports must be saved outside The Human Network Box data folder",
     );
   }
 }

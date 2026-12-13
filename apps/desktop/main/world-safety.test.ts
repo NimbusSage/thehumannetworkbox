@@ -505,7 +505,7 @@ test("only empty or previously identified custom folders can become migration ta
     assert.doesNotThrow(() => assertEmptyOrIdentifiedDataRoot(identified));
     assert.throws(
       () => assertEmptyOrIdentifiedDataRoot(unrelated),
-      /not empty.*no existing The Human Box data-root identity/,
+      /not empty.*no existing The Human Network Box data-root identity/,
     );
     assert.equal(
       readFileSync(path.join(unrelated, "family-photos.txt"), "utf8"),
@@ -666,7 +666,7 @@ test("refuses exports that could overwrite managed world data through an alias",
           dataRoot,
           path.join(dataRoot, "worlds", "_live"),
         ),
-      /outside The Human Box data folder/,
+      /outside The Human Network Box data folder/,
     );
     assert.throws(
       () =>
@@ -674,7 +674,7 @@ test("refuses exports that could overwrite managed world data through an alias",
           dataRoot,
           path.join(alias, "worlds", "portable.save"),
         ),
-      /outside The Human Box data folder/,
+      /outside The Human Network Box data folder/,
     );
     assert.doesNotThrow(() =>
       assertExportOutsideDataRoot(

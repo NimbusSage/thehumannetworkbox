@@ -11,13 +11,13 @@
     "help": "Довідка",
     "openGitHub": "Відкрити GitHub",
     "openWebsite": "Відкрити thehumanbox.com",
-    "about": "Про The Human Box",
+    "about": "Про The Human Network Box",
     "services": "Служби",
-    "hide": "Сховати The Human Box",
+    "hide": "Сховати The Human Network Box",
     "hideOthers": "Сховати інші",
     "showAll": "Показати все",
     "quit": "Вийти",
-    "quitApp": "Вийти з The Human Box",
+    "quitApp": "Вийти з The Human Network Box",
     "close": "Закрити вікно",
     "resetZoom": "Реальний розмір",
     "zoomIn": "Збільшити",
@@ -42,13 +42,13 @@
     "about": "v{version}\nПостійна симуляція штучного життя.\nthehumanbox.com"
   },
   "dialog": {
-    "chooseSaveFolder": "Виберіть папку, де The Human Box зберігає світи",
-    "worldSaveFilter": "Збереження світу The Human Box",
+    "chooseSaveFolder": "Виберіть папку, де The Human Network Box зберігає світи",
+    "worldSaveFilter": "Збереження світу The Human Network Box",
     "exportSave": "Експортувати збереження світу для відновлення",
     "exportBeforeReset": "Експортувати поточний світ перед скиданням",
     "resetWorld": "Почати новий локальний світ?",
     "resetDetail": "Поточний світ залишиться в архіві на цьому комп'ютері. Якщо спершу експортувати окреме збереження, отримаєте додаткову переносну копію.",
-    "openWindowFailed": "The Human Box не зміг відкрити вікно"
+    "openWindowFailed": "The Human Network Box не зміг відкрити вікно"
   },
   "buttons": {
     "ok": "OK",
@@ -71,12 +71,12 @@
     "exitCode": "код {code}"
   },
   "startFailed": {
-    "title": "Не вдалося запустити The Human Box",
-    "simHeading": "The Human Box не зміг запустити локальну симуляцію",
+    "title": "Не вдалося запустити The Human Network Box",
+    "simHeading": "The Human Network Box не зміг запустити локальну симуляцію",
     "simHint": "Подробиці є в журналах. Потім перезапустіть локальну симуляцію в налаштуваннях.",
-    "settingsHeading": "The Human Box не зміг прочитати свої налаштування",
+    "settingsHeading": "The Human Network Box не зміг прочитати свої налаштування",
     "settingsHint": "Виправте або видаліть файл, зазначений вище, і запустіть застосунок знову. Наявні світи не зачеплено.",
-    "pageTitle": "The Human Box — помилка запуску",
+    "pageTitle": "The Human Network Box — помилка запуску",
     "devtools": "Більше відомостей у інструментах розробника: {mac} (macOS) або {win} (Windows/Linux).",
     "rendererFailed": "Не вдалося завантажити інтерфейс."
   },

@@ -9,7 +9,7 @@ export const SHARE_URL =
   'https://thehumanbox.com/?utm_source=share&utm_medium=share_card&utm_campaign=share_world'
 
 /** The name over the picture. The game's name is the same in every language. */
-export const SHARE_TITLE = 'The Human Box'
+export const SHARE_TITLE = 'The Human Network Box'
 
 const SHARE_CARD_WIDTH = 1200
 const SHARE_CARD_HEIGHT = 630

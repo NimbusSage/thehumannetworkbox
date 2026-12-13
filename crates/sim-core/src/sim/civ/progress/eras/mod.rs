@@ -221,6 +221,59 @@ impl Era {
     pub fn name(self) -> &'static str {
         self.spec().name
     }
+
+    /// The stable id of this era, independent of its display name. Old
+    /// saves, links and commands use it, so renaming the theme never
+    /// breaks them.
+    pub fn id(self) -> &'static str {
+        match self {
+            Era::PreStone => "pre-stone",
+            Era::Stone => "stone",
+            Era::Bronze => "bronze",
+            Era::Iron => "iron",
+            Era::Classical => "classical",
+            Era::Medieval => "medieval",
+            Era::Renaissance => "renaissance",
+            Era::Industrial => "industrial",
+            Era::Modern => "modern",
+            Era::Information => "information",
+            Era::Atomic => "atomic",
+            Era::Space => "space",
+            Era::Digital => "digital",
+            Era::Quantum => "quantum",
+            Era::Solar => "solar",
+            Era::Fusion => "fusion",
+            Era::Genetic => "genetic",
+            Era::Orbital => "orbital",
+            Era::Lunar => "lunar",
+            Era::Martian => "martian",
+            Era::Cyber => "cyber",
+            Era::Neural => "neural",
+            Era::Posthuman => "posthuman",
+            Era::Interstellar => "interstellar",
+            Era::Singularity => "singularity",
+            Era::Galactic => "galactic",
+            Era::Dyson => "dyson",
+            Era::Kardashev2 => "kardashev2",
+            Era::Kardashev3 => "kardashev3",
+            Era::Stellar => "stellar",
+            Era::Nebular => "nebular",
+            Era::Universal => "universal",
+            Era::Multiverse => "multiverse",
+            Era::Transcendent => "transcendent",
+            Era::Eldritch => "eldritch",
+            Era::Voidborn => "voidborn",
+            Era::Chronal => "chronal",
+            Era::Akashic => "akashic",
+            Era::Entropic => "entropic",
+            Era::Oneiric => "oneiric",
+            Era::Mythic => "mythic",
+            Era::Demiurge => "demiurge",
+            Era::Pantheon => "pantheon",
+            Era::Omega => "omega",
+            Era::Rebirth => "rebirth",
+        }
+    }
     pub fn required_discoveries(self) -> &'static [&'static str] {
         self.spec().discoveries
     }
@@ -281,26 +334,9 @@ impl Era {
     }
 
     pub fn from_name(s: &str) -> Option<Era> {
+        // Names are themed and can change; ids are forever.
         LADDER.iter().copied().find(|e| e.name() == s).or_else(|| {
-            // Old names keep working in saves, links and tests.
-            Some(match s {
-                "pre-stone" => Era::PreStone,
-                "stone" => Era::Stone,
-                "bronze" => Era::Bronze,
-                "iron" => Era::Iron,
-                "classical" => Era::Classical,
-                "medieval" => Era::Medieval,
-                "renaissance" => Era::Renaissance,
-                "industrial" => Era::Industrial,
-                "modern" => Era::Modern,
-                "information" => Era::Information,
-                "atomic" => Era::Atomic,
-                "space" => Era::Space,
-                "digital" => Era::Digital,
-                "quantum" => Era::Quantum,
-                "solar" => Era::Solar,
-                _ => return None,
-            })
+            LADDER.iter().copied().find(|e| e.id() == s)
         })
     }
 }

@@ -11,13 +11,13 @@
     "help": "Aide",
     "openGitHub": "Ouvrir GitHub",
     "openWebsite": "Ouvrir thehumanbox.com",
-    "about": "À propos de The Human Box",
+    "about": "À propos de The Human Network Box",
     "services": "Services",
-    "hide": "Masquer The Human Box",
+    "hide": "Masquer The Human Network Box",
     "hideOthers": "Masquer les autres",
     "showAll": "Tout afficher",
     "quit": "Quitter",
-    "quitApp": "Quitter The Human Box",
+    "quitApp": "Quitter The Human Network Box",
     "close": "Fermer la fenêtre",
     "resetZoom": "Taille réelle",
     "zoomIn": "Zoom avant",
@@ -42,13 +42,13 @@
     "about": "v{version}\nUne simulation persistante de vie artificielle.\nthehumanbox.com"
   },
   "dialog": {
-    "chooseSaveFolder": "Choisir où The Human Box enregistre les mondes",
-    "worldSaveFilter": "Sauvegarde de monde The Human Box",
+    "chooseSaveFolder": "Choisir où The Human Network Box enregistre les mondes",
+    "worldSaveFilter": "Sauvegarde de monde The Human Network Box",
     "exportSave": "Exporter une sauvegarde de monde restaurable",
     "exportBeforeReset": "Exporter le monde actuel avant la réinitialisation",
     "resetWorld": "Commencer un nouveau monde local ?",
     "resetDetail": "Votre monde actuel restera archivé sur cet ordinateur. Exporter d'abord une sauvegarde séparée vous donne une copie de sécurité portable supplémentaire.",
-    "openWindowFailed": "The Human Box n'a pas pu ouvrir sa fenêtre"
+    "openWindowFailed": "The Human Network Box n'a pas pu ouvrir sa fenêtre"
   },
   "buttons": {
     "ok": "OK",
@@ -71,12 +71,12 @@
     "exitCode": "code {code}"
   },
   "startFailed": {
-    "title": "The Human Box n'a pas pu démarrer",
-    "simHeading": "The Human Box n'a pas pu démarrer la simulation locale",
+    "title": "The Human Network Box n'a pas pu démarrer",
+    "simHeading": "The Human Network Box n'a pas pu démarrer la simulation locale",
     "simHint": "Consultez les journaux pour plus de détails, puis redémarrez la simulation locale depuis les paramètres.",
-    "settingsHeading": "The Human Box n'a pas pu lire ses paramètres",
+    "settingsHeading": "The Human Network Box n'a pas pu lire ses paramètres",
     "settingsHint": "Réparez ou supprimez le fichier indiqué ci-dessus, puis relancez l'application. Vos mondes existants n'ont pas été modifiés.",
-    "pageTitle": "The Human Box — erreur au démarrage",
+    "pageTitle": "The Human Network Box — erreur au démarrage",
     "devtools": "Pour plus de détails, ouvrez les outils de développement avec {mac} (macOS) ou {win} (Windows/Linux).",
     "rendererFailed": "L'interface n'a pas pu être chargée."
   },

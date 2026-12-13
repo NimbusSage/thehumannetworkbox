@@ -4,7 +4,7 @@ import test from "node:test";
 import { appIconPath } from "./app-icon";
 
 test("packaged builds read the icon from the resources folder, outside app.asar", () => {
-  const resources = path.join("/Applications", "The Human Box.app", "Contents", "Resources");
+  const resources = path.join("/Applications", "The Human Network Box.app", "Contents", "Resources");
   const mainDir = path.join(resources, "app.asar", "dist", "main");
   assert.equal(appIconPath(true, resources, mainDir), path.join(resources, "icon.png"));
 });

@@ -30,7 +30,12 @@ pub fn hello_message() -> String {
     .to_string()
 }
 
-pub async fn ws_handler(ws: WebSocketUpgrade, headers: axum::http::HeaderMap, q: Query<std::collections::HashMap<String, String>>, State(s): State<AppState>) -> impl IntoResponse {
+pub async fn ws_handler(
+    ws: WebSocketUpgrade,
+    headers: axum::http::HeaderMap,
+    q: Query<std::collections::HashMap<String, String>>,
+    State(s): State<AppState>,
+) -> axum::response::Response {
     let rx = s.tx.subscribe();
     let sim = s.sim.clone();
     let resync_request = s.resync_request.clone();
@@ -45,19 +50,30 @@ pub async fn ws_handler(ws: WebSocketUpgrade, headers: axum::http::HeaderMap, q:
             .and_then(|v| v.to_str().ok())
             .and_then(by_token)
             .or_else(|| q.0.get("token").and_then(|t| by_token(t)))
-            .or_else(|| headers
-                .get("sec-websocket-protocol")
-                .and_then(|v| v.to_str().ok())
-                .and_then(|v| v.split(',').next().map(str::trim))
-                .filter(|v| !v.is_empty())
-                .and_then(by_token))
-    } else { None };
+            .or_else(|| {
+                headers
+                    .get("sec-websocket-protocol")
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|v| v.split(',').next().map(str::trim))
+                    .filter(|v| !v.is_empty())
+                    .and_then(by_token)
+            })
+    } else {
+        None
+    };
+    // A room is a gate, not just a label: with rooms on, a socket that
+    // did not prove a player gets no world at all. (The web opens the
+    // join panel first and reloads after joining.)
+    if crate::config::rooms_enabled() && filter_for.is_none() {
+        return (StatusCode::UNAUTHORIZED, "room token needed").into_response();
+    }
     // Clients never legitimately send anything beyond ping/pong/close
     // on this socket, so cap inbound frames hard. Axum's default is
     // 64 MiB which is a memory-exhaustion DoS vector.
     ws.max_message_size(4 * 1024)
         .max_frame_size(4 * 1024)
         .on_upgrade(move |socket| handle_socket(socket, rx, sim, resync_request, transport_stats, filter_for))
+        .into_response()
 }
 
 pub async fn admin_reset_world_handler(
@@ -129,7 +145,11 @@ pub async fn admin_reset_world_handler(
 
 /// Runs a sandbox command. The body is the command's outcome as JSON (see `CommandOutcome`), so the
 /// client can say what it did; the status is 200 when the world changed and 400 when it did not.
-pub async fn command_handler(State(s): State<AppState>, headers: axum::http::HeaderMap, body: String) -> axum::response::Response {
+pub async fn command_handler(
+    State(s): State<AppState>,
+    headers: axum::http::HeaderMap,
+    body: String,
+) -> axum::response::Response {
     if body.len() > 4096 {
         return StatusCode::PAYLOAD_TOO_LARGE.into_response();
     }
@@ -362,12 +382,32 @@ pub async fn og_handler(State(s): State<AppState>) -> Result<impl IntoResponse, 
     ))
 }
 
-pub async fn snapshot_handler(State(s): State<AppState>, headers: axum::http::HeaderMap) -> Result<impl IntoResponse, StatusCode> {
+pub async fn snapshot_handler(
+    State(s): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> Result<impl IntoResponse, StatusCode> {
     let cached = s.latest_full.read().ok().and_then(|g| g.clone());
     let filtered: Option<Bytes> = if crate::config::rooms_enabled() {
-        let who = headers.get(crate::room::TOKEN_HEADER).and_then(|v| v.to_str().ok()).and_then(crate::room::lookup_token);
-        cached.as_ref().and_then(|arc| who.map(|(player, is_host)| Bytes::from(crate::transport::filter_frame_for_player(arc.as_ref(), &player, is_host, true))))
-    } else { None };
+        let who = headers
+            .get(crate::room::TOKEN_HEADER)
+            .and_then(|v| v.to_str().ok())
+            .and_then(crate::room::lookup_token);
+        // No valid room token: no world. The old code fell back to the
+        // full frame here, which handed every sight list to anyone.
+        let Some((player, is_host)) = who else {
+            return Err(StatusCode::UNAUTHORIZED);
+        };
+        cached.as_ref().map(|arc| {
+            Bytes::from(crate::transport::filter_frame_for_player(
+                arc.as_ref(),
+                &player,
+                is_host,
+                true,
+            ))
+        })
+    } else {
+        None
+    };
     let cached = filtered.or_else(|| cached.map(|arc| Bytes::copy_from_slice(arc.as_ref())));
     match cached {
         Some(bytes) => Ok((

@@ -60,7 +60,7 @@ test("Windows and Linux open Settings from File with Ctrl+,", () => {
 
 test("macOS keeps Settings in the application menu with Cmd+, and does not repeat it in File", () => {
   const { template } = build("darwin");
-  const appMenu = findByLabel(template, "The Human Box");
+  const appMenu = findByLabel(template, "The Human Network Box");
   assert.ok(appMenu?.submenu);
   const settings = findByLabel(appMenu.submenu, "menu.settings");
   assert.equal(settings?.accelerator, "Cmd+,");

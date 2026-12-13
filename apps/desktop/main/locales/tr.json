@@ -11,13 +11,13 @@
     "help": "Yardım",
     "openGitHub": "GitHub'ı aç",
     "openWebsite": "thehumanbox.com'u aç",
-    "about": "The Human Box Hakkında",
+    "about": "The Human Network Box Hakkında",
     "services": "Hizmetler",
-    "hide": "The Human Box'ı gizle",
+    "hide": "The Human Network Box'ı gizle",
     "hideOthers": "Diğerlerini gizle",
     "showAll": "Tümünü göster",
     "quit": "Çık",
-    "quitApp": "The Human Box'tan çık",
+    "quitApp": "The Human Network Box'tan çık",
     "close": "Pencereyi kapat",
     "resetZoom": "Gerçek boyut",
     "zoomIn": "Yakınlaştır",
@@ -42,13 +42,13 @@
     "about": "v{version}\nKalıcı bir yapay yaşam simülasyonu.\nthehumanbox.com"
   },
   "dialog": {
-    "chooseSaveFolder": "The Human Box'ın dünyaları sakladığı yeri seçin",
-    "worldSaveFilter": "The Human Box dünya kaydı",
+    "chooseSaveFolder": "The Human Network Box'ın dünyaları sakladığı yeri seçin",
+    "worldSaveFilter": "The Human Network Box dünya kaydı",
     "exportSave": "Geri yüklenebilir bir dünya kaydı dışa aktar",
     "exportBeforeReset": "Sıfırlamadan önce mevcut dünyayı dışa aktar",
     "resetWorld": "Yeni bir yerel dünya başlatılsın mı?",
     "resetDetail": "Mevcut dünyanız bu bilgisayarda arşivlenmiş olarak kalacak. Önce ayrı bir kayıt dışa aktarırsanız taşınabilir ek bir yedeğiniz olur.",
-    "openWindowFailed": "The Human Box penceresini açamadı"
+    "openWindowFailed": "The Human Network Box penceresini açamadı"
   },
   "buttons": {
     "ok": "Tamam",
@@ -71,12 +71,12 @@
     "exitCode": "kod {code}"
   },
   "startFailed": {
-    "title": "The Human Box başlatılamadı",
-    "simHeading": "The Human Box yerel simülasyonu başlatamadı",
+    "title": "The Human Network Box başlatılamadı",
+    "simHeading": "The Human Network Box yerel simülasyonu başlatamadı",
     "simHint": "Ayrıntılar için günlüklere bakın, ardından yerel simülasyonu Ayarlar'dan yeniden başlatın.",
-    "settingsHeading": "The Human Box ayarlarını okuyamadı",
+    "settingsHeading": "The Human Network Box ayarlarını okuyamadı",
     "settingsHint": "Yukarıda adı verilen dosyayı onarın ya da kaldırın, ardından uygulamayı yeniden açın. Mevcut dünyalarınız değiştirilmedi.",
-    "pageTitle": "The Human Box — başlatma hatası",
+    "pageTitle": "The Human Network Box — başlatma hatası",
     "devtools": "Daha fazla bilgi için geliştirici araçlarını {mac} (macOS) veya {win} (Windows/Linux) ile açın.",
     "rendererFailed": "Arayüz yüklenemedi."
   },

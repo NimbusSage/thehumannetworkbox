@@ -554,7 +554,7 @@ export function copyWorldsToStaging(
   assertNoLegacyWorldAtMigrationTarget(targetRoot);
   if (fs.existsSync(targetWorlds)) {
     throw new Error(
-      "the selected folder already contains The Human Box worlds; choose an empty folder",
+      "the selected folder already contains The Human Network Box worlds; choose an empty folder",
     );
   }
 

@@ -201,6 +201,12 @@ pub struct Company {
     pub audit_until_tick: u64,
     #[serde(default)]
     pub darknet_until_tick: u64,
+    /// Cooldowns for the two acts that had none, so no act can be
+    /// spammed for free trust or money.
+    #[serde(default)]
+    pub expose_until_tick: u64,
+    #[serde(default)]
+    pub sell_kit_until_tick: u64,
     /// Money earned from the darknet act (black hat).
     #[serde(default)]
     pub darknet_income: u64,
@@ -210,6 +216,18 @@ pub struct Company {
     /// Audits done (regulator).
     #[serde(default)]
     pub audits_done: u64,
+    /// The standing contract: kind slug ("" = none yet), progress,
+    /// target, reward, and how many were completed.
+    #[serde(default)]
+    pub contract: String,
+    #[serde(default)]
+    pub contract_progress: u64,
+    #[serde(default)]
+    pub contract_target: u64,
+    #[serde(default)]
+    pub contract_reward: u64,
+    #[serde(default)]
+    pub contracts_done: u64,
 }
 
 impl Company {
@@ -264,9 +282,16 @@ impl Company {
             patch_until_tick: 0,
             audit_until_tick: 0,
             darknet_until_tick: 0,
+            expose_until_tick: 0,
+            sell_kit_until_tick: 0,
             darknet_income: 0,
             kit_sold: 0,
             audits_done: 0,
+            contract: String::new(),
+            contract_progress: 0,
+            contract_target: 0,
+            contract_reward: 0,
+            contracts_done: 0,
         }
     }
 }
@@ -467,6 +492,16 @@ pub fn company_json(state: &CompanyState) -> serde_json::Value {
             "darknet_income": c.darknet_income,
             "kit_sold": c.kit_sold,
             "audits_done": c.audits_done,
+            "contract": c.contract,
+            "contract_label": crate::sim::network::CONTRACTS
+                .iter()
+                .find(|(slug, _, _, _)| *slug == c.contract)
+                .map(|(_, label, _, _)| *label)
+                .unwrap_or(""),
+            "contract_progress": c.contract_progress,
+            "contract_target": c.contract_target,
+            "contract_reward": c.contract_reward,
+            "contracts_done": c.contracts_done,
             "strength": c.kind.strength(),
             "weakness": c.kind.weakness(),
         })).collect::<Vec<_>>(),

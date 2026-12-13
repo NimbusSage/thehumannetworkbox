@@ -154,7 +154,7 @@
     "autoUpdateDesc": "Busca nuevas versiones y ofrece instalarlas.",
     "startup": "Inicio y segundo plano",
     "launchAtSignIn": "Abrir al iniciar sesión",
-    "launchAtSignInDesc": "Abre The Human Box al iniciar sesión.",
+    "launchAtSignInDesc": "Abre The Human Network Box al iniciar sesión.",
     "startHidden": "Iniciar oculto",
     "startHiddenDesc": "Inicia en la bandeja sin abrir una ventana.",
     "pauseWhenHidden": "Pausar cuando esté oculto",

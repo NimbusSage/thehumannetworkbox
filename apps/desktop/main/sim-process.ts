@@ -450,7 +450,7 @@ async function startSimOnce(
       : `${devBinaryPath()} (dev) or ${packagedBinaryPath()} (packaged, resources/bin)`;
     // A packaged build has no repository or toolchain to point at.
     const advice = app.isPackaged
-      ? "reinstall The Human Box, or check that the install was not modified"
+      ? "reinstall The Human Network Box, or check that the install was not modified"
       : `build it with \`cargo build --release --bin simulation-rs\` at the repository root (or \`make build-sim\`)`;
     throw new Error(
       `simulation binary not found. Expected at ${expected}: ${advice}.`,

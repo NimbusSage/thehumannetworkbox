@@ -767,6 +767,9 @@ export function useSimulation(source: WorldSource = 'native'): {
     function connect() {
       if (destroyed) return
       if (versionRefused) return
+      // A friend link before joining: the server gives no world without a
+      // room token, so wait for the join panel instead of looping on 401.
+      if (IS_ROOM_LINK && !readRoomSession()) return
       const existing = wsRef.current
       if (
         existing &&

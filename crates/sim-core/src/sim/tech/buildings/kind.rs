@@ -191,6 +191,8 @@ pub enum BuildingKind {
     OrbitalRelay,
     /// Deep-space relay: a ground site for Moon/Mars-class links.
     DeepSpaceRelay,
+    /// Undersea cable landing: lies on water and links continents.
+    SubseaCable,
 }
 
 impl BuildingKind {
@@ -378,6 +380,7 @@ impl BuildingKind {
             BuildingKind::SatelliteUplink => "satellite_uplink",
             BuildingKind::OrbitalRelay => "orbital_relay",
             BuildingKind::DeepSpaceRelay => "deep_space_relay",
+            BuildingKind::SubseaCable => "subsea_cable",
         }
     }
 
@@ -566,6 +569,7 @@ impl BuildingKind {
             SatelliteUplink,
             OrbitalRelay,
             DeepSpaceRelay,
+            SubseaCable,
         ]
     }
 }

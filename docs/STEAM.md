@@ -53,8 +53,8 @@ An upload never reaches players by itself. The build appears under **SteamPipe â
 
 | Platform | Executable |
 |---|---|
-| Windows | `The Human Box.exe` |
-| macOS | `The Human Box.app` |
+| Windows | `The Human Network Box.exe` |
+| macOS | `The Human Network Box.app` |
 | Linux | `thehumanbox-desktop` |
 
 Check each name against the unpacked folder before saving.

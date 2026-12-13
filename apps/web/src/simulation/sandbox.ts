@@ -100,6 +100,14 @@ export type SandboxCommand =
       y?: number
     }
   | { cmd: 'add_ai_company'; x: number; y: number; kind: string; name: string }
+  | {
+      cmd: 'support_company'
+      company: string
+      player: string
+      target_company: string
+      kind: 'fund' | 'teach'
+      amount?: number
+    }
   | { cmd: 'tame'; x: number; y: number; radius?: number }
   | { cmd: 'family'; x: number; y: number }
   | { cmd: 'teleport'; x: number; y: number; radius?: number }

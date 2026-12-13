@@ -114,7 +114,7 @@ impl Simulation {
             return false;
         };
         let player = sanitize_player(&player);
-        let lineage = match self.owned_company_lineage(&company, &player) {
+        let lineage = match self.commanded_company_lineage(&company, &player) {
             Some(l) => l,
             None => return false,
         };
@@ -184,7 +184,7 @@ impl Simulation {
             return false;
         };
         let player = sanitize_player(&player);
-        let lineage = match self.owned_company_lineage(&company, &player) {
+        let lineage = match self.commanded_company_lineage(&company, &player) {
             Some(l) => l,
             None => return false,
         };
@@ -215,7 +215,7 @@ impl Simulation {
         y: i32,
     ) -> bool {
         let player = sanitize_player(&player);
-        let lineage = match self.owned_company_lineage(&company, &player) {
+        let lineage = match self.commanded_company_lineage(&company, &player) {
             Some(l) => l,
             None => return false,
         };
@@ -225,6 +225,91 @@ impl Simulation {
         {
             return false;
         }
+        let Some((cost, _, _, _)) = super::building_stats(&kind) else {
+            return false;
+        };
+        // A network grows from itself: the new site must be within the
+        // reach of one of your existing sites (a cable reaches far, so it
+        // is the bridge between continents), or within a short walk of
+        // your town or your people. This makes placement a plan, not a
+        // map-wide scatter.
+        const LINK_FLOOR: i32 = 32;
+        let mut anchors: Vec<(i32, i32, i32)> = Vec::new();
+        for b in &self.buildings {
+            if b.owner_lineage.as_deref() == Some(lineage.as_str()) {
+                let reach = super::building_stats(b.kind.name())
+                    .map(|(_, _, _, range)| range)
+                    .unwrap_or(12)
+                    .max(12);
+                anchors.push((b.x, b.y, reach));
+            }
+        }
+        for t in &self.towns {
+            if t.lineage.to_string() == lineage {
+                anchors.push((t.center[0], t.center[1], LINK_FLOOR));
+            }
+        }
+        // Any one of your people is an anchor, so a spread-out tribe does
+        // not lose the right to build near its own edge.
+        let mut has_people = false;
+        let mut near_people = false;
+        for o in &self.organisms {
+            if o.alive && o.lineage_id == lineage {
+                has_people = true;
+                if (o.x as i32 - x).abs().max((o.y as i32 - y).abs()) <= LINK_FLOOR {
+                    near_people = true;
+                }
+            }
+        }
+        let reached = near_people
+            || anchors
+                .iter()
+                .any(|(ax, ay, reach)| (ax - x).abs().max((ay - y).abs()) <= *reach);
+        if !reached && has_people {
+            return false;
+        }
+        // Work out the real price first (vendor kit, mesh gear, partner
+        // discount), then refuse before placing if the company cannot pay.
+        let mut pay: u64 = cost;
+        let mut vendor_partner: Option<String> = None;
+        if let Some(c) = self.network.by_lineage(&lineage) {
+            if c.kind == CompanyKind::Vendor {
+                pay = (cost * 3) / 5;
+            }
+            if c.kind == CompanyKind::CommunityMesh
+                && matches!(kind.as_str(), "tower" | "radio_tower" | "telephone_pole")
+            {
+                pay = (cost + 1) / 2;
+            }
+        }
+        if pay == cost {
+            let my_id = self
+                .network
+                .by_lineage(&lineage)
+                .map(|c| c.id.clone())
+                .unwrap_or_default();
+            if !my_id.is_empty() {
+                for other in self.network.companies.iter() {
+                    if other.kind != CompanyKind::Vendor || other.defeated {
+                        continue;
+                    }
+                    let rel = self.relation_between(&my_id, &other.id);
+                    if matches!(rel, Relation::Ally | Relation::TradePact | Relation::Merge) {
+                        pay = (cost * 4) / 5;
+                        vendor_partner = Some(other.id.clone());
+                        break;
+                    }
+                }
+            }
+        }
+        let affordable = self
+            .network
+            .by_lineage(&lineage)
+            .map(|c| c.treasury >= pay)
+            .unwrap_or(false);
+        if !affordable {
+            return false;
+        }
         let before = self.buildings.len();
         if !self.cmd_place_building(x, y, kind.clone()) {
             return false;
@@ -232,56 +317,18 @@ impl Simulation {
         if self.buildings.len() > before {
             if let Some(b) = self.buildings.last_mut() {
                 b.owner_lineage = Some(lineage.clone().into());
-                // The building is paid for from the company treasury.
-                // Real catalog cost; vendors pay less for kit.
-                // Slice 5: a vendor ally or trade partner gives 1/5 off
-                // and is credited a kit sale.
-                if let Some((cost, _, _, _)) = super::building_stats(&kind) {
-                    let mut pay: u64 = cost;
-                    let mut vendor_partner: Option<String> = None;
-                    if let Some(c) = self.network.by_lineage(&lineage) {
-                        if c.kind == CompanyKind::Vendor {
-                            pay = (cost * 3) / 5;
-                        }
-                        if c.kind == CompanyKind::CommunityMesh
-                            && matches!(kind.as_str(), "tower" | "radio_tower" | "telephone_pole")
-                        {
-                            pay = (cost + 1) / 2;
-                        }
-                    }
-                    if pay == cost {
-                        let my_id = self
-                            .network
-                            .by_lineage(&lineage)
-                            .map(|c| c.id.clone())
-                            .unwrap_or_default();
-                        if !my_id.is_empty() {
-                            for other in self.network.companies.iter() {
-                                if other.kind != CompanyKind::Vendor || other.defeated {
-                                    continue;
-                                }
-                                let rel = self.relation_between(&my_id, &other.id);
-                                if matches!(rel, Relation::Ally | Relation::TradePact) {
-                                    pay = (cost * 4) / 5;
-                                    vendor_partner = Some(other.id.clone());
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                    if let Some(c) = self.network.by_lineage_mut(&lineage) {
-                        c.treasury = c.treasury.saturating_sub(pay);
-                    }
-                    if let Some(vid) = vendor_partner {
-                        if let Some(v) = self.network.companies.iter_mut().find(|c| c.id == vid) {
-                            v.kit_sold += 1;
-                            v.treasury = v.treasury.saturating_add(cost / 5);
-                        }
-                    }
-                }
-                self.building_state_revision = self.building_state_revision.wrapping_add(1);
-                return true;
             }
+            if let Some(c) = self.network.by_lineage_mut(&lineage) {
+                c.treasury = c.treasury.saturating_sub(pay);
+            }
+            if let Some(vid) = vendor_partner {
+                if let Some(v) = self.network.companies.iter_mut().find(|c| c.id == vid) {
+                    v.kit_sold += 1;
+                    v.treasury = v.treasury.saturating_add(cost / 5);
+                }
+            }
+            self.building_state_revision = self.building_state_revision.wrapping_add(1);
+            return true;
         }
         false
     }
@@ -300,6 +347,8 @@ impl Simulation {
     }
 
     /// Refound: a defeated player starts a new company of the same kind.
+    /// The old sites move to the new company and a refounding fee is
+    /// taken from its starting funds, so defeat and rebirth cost you.
     pub(crate) fn cmd_refound_company(&mut self, player: String, x: f32, y: f32) -> bool {
         let player = sanitize_player(&player);
         let defeated = self
@@ -307,14 +356,44 @@ impl Simulation {
             .companies
             .iter()
             .find(|c| c.owner == player && c.defeated)
-            .map(|c| (c.kind, c.name.clone()));
-        let Some((kind, name)) = defeated else {
+            .map(|c| (c.kind, c.name.clone(), c.lineage.clone()));
+        let Some((kind, name, old_lineage)) = defeated else {
             return false;
         };
+        let old_sites: Vec<u32> = self
+            .buildings
+            .iter()
+            .filter(|b| b.owner_lineage.as_deref() == Some(old_lineage.as_str()))
+            .map(|b| b.id)
+            .collect();
         self.network
             .companies
             .retain(|c| !(c.owner == player && c.defeated));
-        self.cmd_found_company(x, y, kind.slug().to_string(), name, player)
+        if !self.cmd_found_company(x, y, kind.slug().to_string(), name, player.clone()) {
+            return false;
+        }
+        let Some(new_lineage) = self
+            .network
+            .companies
+            .iter()
+            .find(|c| c.owner == player)
+            .map(|c| c.lineage.clone())
+        else {
+            return false;
+        };
+        for b in self.buildings.iter_mut() {
+            if old_sites.contains(&b.id) {
+                b.owner_lineage = Some(new_lineage.clone().into());
+            }
+        }
+        if !old_sites.is_empty() {
+            self.building_state_revision = self.building_state_revision.wrapping_add(1);
+        }
+        // The cost of coming back: 50 credits from the new start.
+        if let Some(c) = self.network.companies.iter_mut().find(|c| c.owner == player) {
+            c.treasury = c.treasury.saturating_sub(50);
+        }
+        true
     }
 
     /// Current relation between two companies (Neutral when unset).
@@ -463,7 +542,18 @@ impl Simulation {
             Some(c) => c.id.clone(),
             None => return false,
         };
-        let (ka, kb) = pair_key(&my_id, &other);
+        let (ka, kb) = pair_key(
+            &my_id,
+            &match self
+                .network
+                .companies
+                .iter()
+                .find(|c| c.id == other || c.lineage == other)
+            {
+                Some(c) => c.id.clone(),
+                None => return false,
+            },
+        );
         match self.network.relations.iter_mut().find(|r| r.a == ka && r.b == kb) {
             Some(e) if e.proposed.is_some() && e.proposed_by != my_id => {
                 e.proposed = None;
@@ -544,6 +634,11 @@ impl Simulation {
         // commercial acts: always legal, no hostility relation needed.
         // Damage acts need rival, war or embargo.
         let relation = self.relation_between(&my_id, &target.0);
+        if relation == Relation::Merge && kind != "patch" {
+            // A merged network does not attack itself; only repair is
+            // allowed between merged partners.
+            return false;
+        }
         if faction_act.is_none() && !relation.allows_hostility() {
             return false;
         }
@@ -555,16 +650,12 @@ impl Simulation {
                 ("patch", Some(c)) => c.patch_until_tick,
                 ("audit", Some(c)) => c.audit_until_tick,
                 ("darknet", Some(c)) => c.darknet_until_tick,
+                ("expose", Some(c)) => c.expose_until_tick,
+                ("sell_kit", Some(c)) => c.sell_kit_until_tick,
                 _ => 0,
             }
         };
-        if kind == "patch" && cooldown_end > tick {
-            return false;
-        }
-        if kind == "audit" && cooldown_end > tick {
-            return false;
-        }
-        if kind == "darknet" && cooldown_end > tick {
+        if matches!(kind, "patch" | "audit" | "darknet" | "expose" | "sell_kit") && cooldown_end > tick {
             return false;
         }
         if kind == "expose" {
@@ -573,6 +664,7 @@ impl Simulation {
             }
             if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == my_id) {
                 c.trust = (c.trust + 3.0).min(100.0);
+                c.expose_until_tick = tick.saturating_add(1200);
             }
             let e = self.relation_entry_mut(&my_id, &target.0);
             e.trust = (e.trust - 10.0).max(0.0);
@@ -591,21 +683,33 @@ impl Simulation {
             return true;
         }
         if kind == "sell_kit" {
-            if !matches!(relation, Relation::Ally | Relation::TradePact | Relation::Truce | Relation::Neutral) {
+            if !matches!(
+                relation,
+                Relation::Ally | Relation::TradePact | Relation::Truce | Relation::Neutral
+            ) {
                 return false;
             }
+            // Only money the buyer really has changes hands: no minting
+            // from a broke target, and a cooldown stops the spam loop.
             let price: u64 = 20;
+            let paid = self
+                .network
+                .companies
+                .iter()
+                .find(|c| c.id == target.0)
+                .map(|c| c.treasury.min(price))
+                .unwrap_or(0);
             if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == my_id) {
-                c.treasury = c.treasury.saturating_add(price);
+                c.treasury = c.treasury.saturating_add(paid);
                 c.kit_sold += 1;
+                c.sell_kit_until_tick = tick.saturating_add(600);
             }
             if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == target.0) {
-                c.treasury = c.treasury.saturating_sub(price);
+                c.treasury = c.treasury.saturating_sub(paid);
             }
             return true;
         }
         if kind == "audit" {
-            let fee: u64 = 25;
             let target_sites = self
                 .network
                 .companies
@@ -616,6 +720,15 @@ impl Simulation {
             if target_sites == 0 {
                 return false;
             }
+            // The fee is what the target can pay, so an audit cannot
+            // conjure money out of an empty treasury.
+            let fee: u64 = self
+                .network
+                .companies
+                .iter()
+                .find(|c| c.id == target.0)
+                .map(|c| c.treasury.min(25))
+                .unwrap_or(0);
             if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == target.0) {
                 c.treasury = c.treasury.saturating_sub(fee);
             }
@@ -636,10 +749,12 @@ impl Simulation {
                 .buildings
                 .iter()
                 .enumerate()
-                .filter(|(_, b)| {
-                    b.owner_lineage.as_deref() == Some(target.1.as_str()) && b.damage > 0.0
+                .filter(|(_, b)| b.owner_lineage.as_deref() == Some(target.1.as_str()) && b.damage > 0.0)
+                .max_by(|a, b| {
+                    a.1.damage
+                        .partial_cmp(&b.1.damage)
+                        .unwrap_or(std::cmp::Ordering::Equal)
                 })
-                .max_by(|a, b| a.1.damage.partial_cmp(&b.1.damage).unwrap_or(std::cmp::Ordering::Equal))
                 .map(|(i, _)| i);
             let Some(idx) = idx else { return false };
             {
@@ -650,7 +765,16 @@ impl Simulation {
                 }
             }
             self.building_state_revision = self.building_state_revision.wrapping_add(1);
-            let fee: u64 = if matches!(relation, Relation::Ally | Relation::TradePact) { 12 } else { 0 };
+            let fee: u64 = if matches!(relation, Relation::Ally | Relation::TradePact) {
+                self.network
+                    .companies
+                    .iter()
+                    .find(|c| c.id == target.0)
+                    .map(|c| c.treasury.min(12))
+                    .unwrap_or(0)
+            } else {
+                0
+            };
             if fee > 0 {
                 if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == target.0) {
                     c.treasury = c.treasury.saturating_sub(fee);
@@ -672,9 +796,14 @@ impl Simulation {
             return true;
         }
         // Find the building to hit: named id, else nearest site of the
-        // target company to (x, y), else its first site.
+        // target company to (x, y), else its first site. A named id is
+        // only accepted when it really belongs to the target company:
+        // otherwise a client could declare war on one company and damage
+        // another company's building by id.
         let idx = if let Some(bid) = building_id {
-            self.buildings.iter().position(|b| b.id == bid)
+            self.buildings
+                .iter()
+                .position(|b| b.id == bid && b.owner_lineage.as_deref() == Some(target.1.as_str()))
         } else {
             let (tx, ty) = (x.unwrap_or(0), y.unwrap_or(0));
             self.buildings
@@ -713,6 +842,64 @@ impl Simulation {
         true
     }
 
+    /// Back a partner company: `fund` moves treasury to it, `teach`
+    /// teaches its tribe the next discovery. Refused against rivals, at
+    /// war, or under embargo. This is how a company that cannot build a
+    /// thing itself pushes along the partner that can.
+    pub(crate) fn cmd_support_company(
+        &mut self,
+        company: String,
+        player: String,
+        target_company: String,
+        kind: String,
+        amount: Option<u64>,
+    ) -> bool {
+        let player = sanitize_player(&player);
+        let Some(mine) = self.owned_company_lineage(&company, &player) else {
+            return false;
+        };
+        let Some(my_id) = self.network.by_lineage(&mine).map(|c| c.id.clone()) else {
+            return false;
+        };
+        let Some((target_id, target_lineage)) = self
+            .network
+            .companies
+            .iter()
+            .find(|c| c.id == target_company || c.lineage == target_company)
+            .map(|c| (c.id.clone(), c.lineage.clone()))
+        else {
+            return false;
+        };
+        if target_id == my_id {
+            return false;
+        }
+        if matches!(
+            self.relation_between(&my_id, &target_id),
+            Relation::Rival | Relation::War | Relation::Embargo
+        ) {
+            return false;
+        }
+        match kind.as_str() {
+            "fund" => {
+                let want = amount.unwrap_or(50).clamp(1, 500);
+                let available = self.network.by_lineage(&mine).map(|c| c.treasury).unwrap_or(0);
+                let paid = want.min(available);
+                if paid == 0 {
+                    return false;
+                }
+                if let Some(c) = self.network.by_lineage_mut(&mine) {
+                    c.treasury = c.treasury.saturating_sub(paid);
+                }
+                if let Some(c) = self.network.companies.iter_mut().find(|c| c.id == target_id) {
+                    c.treasury = c.treasury.saturating_add(paid);
+                }
+                true
+            }
+            "teach" => self.teach_tribe(&target_lineage),
+            _ => false,
+        }
+    }
+
     fn owned_company_lineage(&self, company: &str, player: &str) -> Option<String> {
         let c = self
             .network
@@ -723,6 +910,34 @@ impl Simulation {
             return None;
         }
         Some(c.lineage.clone())
+    }
+
+    /// Like `owned_company_lineage`, but a merged partner commands both
+    /// sides equally (the highest-trust relation). Used only for orders
+    /// and building, never for relations or hostile acts.
+    fn commanded_company_lineage(&self, company: &str, player: &str) -> Option<String> {
+        if let Some(lineage) = self.owned_company_lineage(company, player) {
+            return Some(lineage);
+        }
+        let c = self
+            .network
+            .companies
+            .iter()
+            .find(|c| c.id == company || c.lineage == company)?;
+        if c.defeated {
+            return None;
+        }
+        let merged = self
+            .network
+            .companies
+            .iter()
+            .filter(|m| m.owner == player && !m.defeated)
+            .any(|m| matches!(self.relation_between(&m.id, &c.id), Relation::Merge));
+        if merged {
+            Some(c.lineage.clone())
+        } else {
+            None
+        }
     }
 
     pub(crate) fn log_admin(&mut self, actor: String, action: &str, detail: String) {
@@ -846,7 +1061,13 @@ impl Simulation {
         // Slice 4: GPS precision and modelled space-link latency.
         // Precision 0..=100. Latency is a number for the panel, not
         // a real per-packet delay.
-        let bool_u = |b: bool| -> u64 { if b { 1 } else { 0 } };
+        let bool_u = |b: bool| -> u64 {
+            if b {
+                1
+            } else {
+                0
+            }
+        };
         let mut precision_vec = vec![0u64; n];
         let mut latency_vec = vec![40u64; n];
         for i in 0..n {
@@ -854,7 +1075,7 @@ impl Simulation {
                 + 20 * bool_u(has_uplink_vec[i])
                 + 20 * bool_u(has_orbital_vec[i])
                 + 20 * bool_u(has_deep_vec[i]))
-                .min(100);
+            .min(100);
             latency_vec[i] = 40
                 + 60 * bool_u(has_uplink_vec[i])
                 + 80 * bool_u(has_orbital_vec[i])
@@ -941,10 +1162,15 @@ impl Simulation {
             adjusted[i] = cap * ratio_milli / 1000;
         }
         // Coverage: towns served by each company (own sites only,
-        // then allies/trade partners share the same range).
+        // then allies/trade partners share the same range). A town
+        // also needs spare capacity: power shortage lowers `adjusted`,
+        // and a company with no power has none, so it serves nothing.
+        // This is what makes power plants and bandwidth real.
         let mut served_towns: Vec<Vec<u32>> = vec![Vec::new(); n];
         let mut served_by = vec![vec![false; towns.len()]; n];
-        for (ti, (_, _tlin, tx, ty, _)) in towns.iter().enumerate() {
+        let mut used = vec![0u64; n];
+        for (ti, (_, _tlin, tx, ty, residents)) in towns.iter().enumerate() {
+            let cost = residents / 10 + 1;
             for s in &site_list {
                 let (_c, _p, _bw, range) = super::building_stats(&s.slug).unwrap_or((0, 0, 0, 0));
                 let mut r = range;
@@ -968,21 +1194,27 @@ impl Simulation {
                 // state (kind 1 rain, 2 storm). No RNG draw here.
                 let sky_sensitive = matches!(
                     s.slug.as_str(),
-                    "satellite_uplink" | "orbital_relay" | "deep_space_relay" | "satellite_dish"
+                    "satellite_uplink"
+                        | "orbital_relay"
+                        | "deep_space_relay"
+                        | "satellite_dish"
                         | "telephone_pole"
                 );
                 if sky_sensitive && matches!(self.weather.phase(self.tick_count), "rain" | "storm") {
                     r /= 2;
                 }
                 if d <= r {
-                    if !served_by[s.company][ti] {
-                        served_by[s.company][ti] = true;
-                        served_towns[s.company].push(towns[ti].0);
+                    let ci = s.company;
+                    if !served_by[ci][ti] && used[ci].saturating_add(cost) <= adjusted[ci] {
+                        served_by[ci][ti] = true;
+                        served_towns[ci].push(towns[ti].0);
+                        used[ci] += cost;
                     }
                 }
             }
         }
-        // Allies and trade partners also serve each other's towns.
+        // Allies, trade partners and merged companies also serve each
+        // other's towns, but only with spare capacity of their own.
         for i in 0..n {
             let mut partners: Vec<usize> = Vec::new();
             for j in 0..n {
@@ -990,15 +1222,19 @@ impl Simulation {
                     continue;
                 }
                 let rel = self.relation_between(&self.network.companies[i].id, &self.network.companies[j].id);
-                if matches!(rel, Relation::Ally | Relation::TradePact) {
+                if matches!(rel, Relation::Ally | Relation::TradePact | Relation::Merge) {
                     partners.push(j);
                 }
             }
             for j in partners {
                 for ti in 0..towns.len() {
                     if served_by[j][ti] && !served_by[i][ti] {
-                        served_by[i][ti] = true;
-                        served_towns[i].push(towns[ti].0);
+                        let cost = towns[ti].4 / 10 + 1;
+                        if used[i].saturating_add(cost) <= adjusted[i] {
+                            served_by[i][ti] = true;
+                            served_towns[i].push(towns[ti].0);
+                            used[i] += cost;
+                        }
                     }
                 }
             }
@@ -1030,7 +1266,10 @@ impl Simulation {
                 }
                 let sky_sensitive = matches!(
                     s.slug.as_str(),
-                    "satellite_uplink" | "orbital_relay" | "deep_space_relay" | "satellite_dish"
+                    "satellite_uplink"
+                        | "orbital_relay"
+                        | "deep_space_relay"
+                        | "satellite_dish"
                         | "telephone_pole"
                 );
                 if sky_sensitive && rainy {
@@ -1069,8 +1308,7 @@ impl Simulation {
                     .iter()
                     .filter(|c| {
                         !self.network.explored_circles.iter().any(|e| {
-                            e.company_id == c.company_id && e.x == c.x && e.y == c.y
-                                && e.radius == c.radius
+                            e.company_id == c.company_id && e.x == c.x && e.y == c.y && e.radius == c.radius
                         })
                     })
                     .cloned()
@@ -1078,28 +1316,27 @@ impl Simulation {
                 self.network.explored_circles.extend(fresh);
             }
         }
-        // Town residents and used bandwidth.
+        // Town residents. Bandwidth use was already counted while a
+        // town was admitted against each company's spare capacity.
         let mut connected = vec![0u64; n];
         let mut town_count = vec![0u64; n];
-        let mut used = vec![0u64; n];
         for (ti, (_, _l, _x, _y, residents)) in towns.iter().enumerate() {
-            let mut served_by_any = false;
             for i in 0..n {
                 if served_by[i][ti] {
-                    served_by_any = true;
                     connected[i] += *residents;
                     town_count[i] += 1;
-                    used[i] += *residents / 10 + 1;
                 }
             }
-            let _ = served_by_any;
         }
         // Routes between served towns (first town of each pair).
         let mut routes: Vec<PacketRoute> = Vec::new();
         for i in 0..n {
             for j in (i + 1)..n {
                 let rel = self.relation_between(&self.network.companies[i].id, &self.network.companies[j].id);
-                if !matches!(rel, Relation::Ally | Relation::TradePact | Relation::Truce) {
+                if !matches!(
+                    rel,
+                    Relation::Ally | Relation::TradePact | Relation::Truce | Relation::Merge
+                ) {
                     continue;
                 }
                 let (Some(&a_town), Some(&b_town)) = (served_towns[i].first(), served_towns[j].first())
@@ -1122,6 +1359,7 @@ impl Simulation {
         // sites. Draws: one per company acting as a hunter (below).
         let mut new_incidents: Vec<IncidentRecord> = Vec::new();
         let mut treasury_delta = vec![0i64; n];
+        let mut net_delta = vec![0i64; n];
         let mut patches = vec![0u64; n];
         let mut patch_fees = vec![0u64; n];
         let mut repairable: Vec<(usize, usize)> = Vec::new();
@@ -1205,7 +1443,7 @@ impl Simulation {
                 repairable.remove(0);
             }
         }
-                for &bi in &healed_buildings {
+        for &bi in &healed_buildings {
             if let Some(b) = self.buildings.get_mut(bi) {
                 b.damage = (b.damage - 0.5).clamp(0.0, 1.0);
                 if b.damage < 1.0 {
@@ -1229,7 +1467,13 @@ impl Simulation {
                 if self.network.companies[j].kind == CompanyKind::Regulator {
                     continue;
                 }
-                let fee = site_counts[j] * 2;
+                // Tax only what the target can really pay: a fee is a
+                // transfer, not new money. Other deltas this tick count
+                // against the same treasury, so it can never go negative
+                // and the regulator never mints.
+                let wanted = site_counts[j] * 2;
+                let available = (self.network.companies[j].treasury as i64 + treasury_delta[j]).max(0) as u64;
+                let fee = wanted.min(available);
                 spectrum[i] += fee;
                 treasury_delta[j] -= fee as i64;
             }
@@ -1260,7 +1504,7 @@ impl Simulation {
             c.has_deep_space_relay = has_deep_vec[i];
             c.gps_precision = precision_vec[i];
             c.orbit_latency_ms = latency_vec[i];
-            c.defeated = c.population == 0 && !c.defeated;
+            c.defeated = c.population == 0 && c.sites == 0;
             // Revenue from served users, by kind.
             let base_income = (connected[i] / 10).min(60) as i64;
             let mut income = match c.kind {
@@ -1320,6 +1564,7 @@ impl Simulation {
             } else {
                 c.treasury = c.treasury.saturating_sub((-delta) as u64);
             }
+            net_delta[i] = delta;
             c.patches_done += patches[i];
             c.spectrum_fees += spectrum[i];
             // Score: users, bandwidth, kept promises, minus incidents.
@@ -1336,6 +1581,69 @@ impl Simulation {
             gain += c.audits_done.min(20);
             if !c.defeated {
                 c.score = c.score.saturating_add(gain);
+            }
+        }
+        // Contracts: a standing goal per company, paid once when met,
+        // then the next one. The goal is picked by how many are done
+        // (plus a stable per-company offset), so it is deterministic and
+        // never spends a random draw.
+        {
+            let mut allies = vec![0u64; n];
+            let mut foes = vec![0u64; n];
+            let mut merged = vec![0u64; n];
+            for r in &self.network.relations {
+                let a = self.network.companies.iter().position(|c| c.id == r.a);
+                let b = self.network.companies.iter().position(|c| c.id == r.b);
+                for idx in [a, b].into_iter().flatten() {
+                    match r.relation {
+                        Relation::Ally => allies[idx] += 1,
+                        Relation::Merge => {
+                            allies[idx] += 1;
+                            merged[idx] += 1;
+                        }
+                        Relation::Rival | Relation::War => foes[idx] += 1,
+                        _ => {}
+                    }
+                }
+            }
+            let mut mapped = vec![0u64; n];
+            for circle in &self.network.explored_circles {
+                if let Some(idx) = self.network.companies.iter().position(|c| c.id == circle.company_id) {
+                    mapped[idx] += 1;
+                }
+            }
+            for i in 0..n {
+                let c = &mut self.network.companies[i];
+                if c.defeated {
+                    continue;
+                }
+                if c.contract.is_empty() {
+                    assign_contract(c);
+                }
+                let progress = match c.contract.as_str() {
+                    "serve_towns" => town_count[i],
+                    "build_sites" => site_counts[i],
+                    "connect_people" => connected[i],
+                    "earn" => c.contract_progress.saturating_add(net_delta[i].max(0) as u64),
+                    "trust" => c.trust.round().max(0.0) as u64,
+                    "ally" => allies[i],
+                    "space" => u64::from(has_uplink_vec[i]),
+                    "datacenter" => u64::from(has_dc[i]),
+                    "power" => u64::from(power_demand[i] > 0 && power_supply[i] >= power_demand[i]),
+                    "bandwidth" => adjusted[i],
+                    "mapped" => mapped[i],
+                    "rival" => foes[i],
+                    "merge" => merged[i],
+                    _ => 0,
+                };
+                if c.contract_target > 0 && progress >= c.contract_target {
+                    c.treasury = c.treasury.saturating_add(c.contract_reward);
+                    c.score = c.score.saturating_add(c.contract_reward / 2);
+                    c.contracts_done += 1;
+                    assign_contract(c);
+                } else {
+                    c.contract_progress = progress;
+                }
             }
         }
         // Incident counts and the capped log first. Events follow.
@@ -1376,7 +1684,7 @@ impl Simulation {
     /// (owner not starting with "ai") are never driven from here.
     fn tick_ai_companies(&mut self) {
         let tick = self.tick_count;
-        let round = (tick / super::NETWORK_TICK_EVERY) as usize;
+        let round = (tick / super::network_tick_every()) as usize;
         let ids: Vec<(String, String, CompanyKind, String, u64, u64, bool)> = self
             .network
             .companies
@@ -1518,6 +1826,20 @@ impl Simulation {
             }
         }
     }
+}
+
+/// Give a company its next contract. The slot depends on how many it has
+/// done plus a stable per-company offset, and the target and reward grow
+/// with experience, so the ladder keeps pace instead of going stale.
+fn assign_contract(c: &mut Company) {
+    let done = c.contracts_done as usize;
+    let offset = c.id.bytes().fold(0usize, |a, b| a.wrapping_add(b as usize)) % super::CONTRACTS.len();
+    let (slug, _, base_target, base_reward) = super::CONTRACTS[(done + offset) % super::CONTRACTS.len()];
+    let scale = c.contracts_done;
+    c.contract = slug.to_string();
+    c.contract_target = base_target + base_target * scale / 4;
+    c.contract_reward = base_reward + base_reward * scale / 3;
+    c.contract_progress = 0;
 }
 
 /// The building an AI of this kind wants next, by how many sites it has.
@@ -1911,13 +2233,35 @@ mod tests {
         ));
         let id = sim.network.companies[0].id.clone();
         let lineage = sim.network.companies[0].lineage.clone();
-        let spots = [(102, 102), (106, 102), (110, 108), (96, 110), (112, 96), (90, 92), (118, 102), (86, 100)];
+        let spots = [
+            (102, 102),
+            (106, 102),
+            (110, 108),
+            (96, 110),
+            (112, 96),
+            (90, 92),
+            (118, 102),
+            (86, 100),
+        ];
         let built = spots.iter().any(|(x, y)| {
             sim.apply_command_json(&format!(
                 r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"satellite_uplink","x":{x},"y":{y}}}"#
             ))
         });
         assert!(built, "uplink should fit near home");
+        // A working site needs power: a substation gives the uplink its 6 units.
+        let powered = spots.iter().any(|(x, y)| {
+            sim.apply_command_json(&format!(
+                r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"substation","x":{x},"y":{y}}}"#
+            ))
+        });
+        assert!(powered, "substation should fit near home");
+        // Keep the power source out of town reach so this test measures
+        // only the uplink's weather rule.
+        if let Some(b) = sim.buildings.iter_mut().find(|b| b.kind.name() == "substation") {
+            b.x = 1;
+            b.y = 1;
+        }
         // Only our two test towns count from here on.
         sim.towns.clear();
         sim.weather.kind = 0;
@@ -2002,7 +2346,7 @@ mod tests {
             .filter(|s| s.company_id == id && s.radius == 6)
             .map(|s| s.x)
             .collect();
-                assert_eq!(rain_towns, vec![gx + 20], "only the near town stays seen in rain");
+        assert_eq!(rain_towns, vec![gx + 20], "only the near town stays seen in rain");
         // Slice 13: remembered ground. The clear tick recorded a
         // reach-60 circle and both town patches. The rain tick
         // added a reach-30 circle and the near town again (same
@@ -2034,7 +2378,10 @@ mod tests {
             .map(|s| s.x)
             .collect();
         assert!(remembered_towns.contains(&(gx + 20)));
-        assert!(remembered_towns.contains(&(gx + 45)), "far town stays remembered in rain");
+        assert!(
+            remembered_towns.contains(&(gx + 45)),
+            "far town stays remembered in rain"
+        );
 
         // Radio towers keep full reach in rain. Range 26, town 20 away.
         let mut sim2 = Simulation::new(7);
@@ -2049,6 +2396,12 @@ mod tests {
             ))
         });
         assert!(built2, "radio tower should fit near home");
+        let powered2 = spots.iter().any(|(x, y)| {
+            sim2.apply_command_json(&format!(
+                r#"{{"cmd":"build_for_company","company":"{id2}","player":"p1","kind":"substation","x":{x},"y":{y}}}"#
+            ))
+        });
+        assert!(powered2, "substation should fit near home");
         sim2.towns.clear();
         let (tx, ty) = sim2
             .buildings
@@ -2132,7 +2485,10 @@ mod tests {
         assert_eq!(sat.company_id, id);
         assert_eq!(sat.altitude_km, 800);
         assert_eq!(sat.coverage, 60);
-        assert!(sat.ground_x >= 0 && sat.ground_y >= 0, "satellite must carry its ground site position for the map draw");
+        assert!(
+            sat.ground_x >= 0 && sat.ground_y >= 0,
+            "satellite must carry its ground site position for the map draw"
+        );
         let c = sim.network.by_lineage(&lineage).unwrap();
         assert!(c.has_satellite_uplink);
         assert_eq!(c.orbit_latency_ms, 100);
@@ -2150,7 +2506,19 @@ mod tests {
             r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
         ));
         let id = sim.network.companies[0].id.clone();
-        let spots = [(102, 102), (106, 102), (110, 108), (96, 110), (112, 96), (90, 92), (118, 102), (86, 100)];
+        // Enough funds for the expensive space sites; this test is about
+        // the sky records, not the price.
+        sim.network.companies[0].treasury = 1000;
+        let spots = [
+            (102, 102),
+            (106, 102),
+            (110, 108),
+            (96, 110),
+            (112, 96),
+            (90, 92),
+            (118, 102),
+            (86, 100),
+        ];
         let any_build = |sim: &mut Simulation, kind: &str| {
             spots.iter().any(|(x, y)| {
                 sim.apply_command_json(&format!(
@@ -2162,12 +2530,25 @@ mod tests {
         assert!(any_build(&mut sim, "deep_space_relay"));
         sim.tick_count = 600;
         sim.tick_network();
-        let uplink = sim.network.satellites.iter().find(|s| s.kind == "satellite_uplink").unwrap();
-        let deep = sim.network.satellites.iter().find(|s| s.kind == "deep_space_relay").unwrap();
+        let uplink = sim
+            .network
+            .satellites
+            .iter()
+            .find(|s| s.kind == "satellite_uplink")
+            .unwrap();
+        let deep = sim
+            .network
+            .satellites
+            .iter()
+            .find(|s| s.kind == "deep_space_relay")
+            .unwrap();
         assert!(deep.altitude_km > uplink.altitude_km);
         assert!(deep.coverage > uplink.coverage);
         // Deep space puts latency at 300 ms (40+60+200): over the cut.
-        let c = sim.network.by_lineage(&sim.network.companies[0].lineage.clone()).unwrap();
+        let c = sim
+            .network
+            .by_lineage(&sim.network.companies[0].lineage.clone())
+            .unwrap();
         assert!(c.orbit_latency_ms >= 180);
     }
 
@@ -2276,5 +2657,368 @@ mod tests {
         assert!(!sim.apply_command_json(&format!(
             r#"{{"cmd":"hostile_act","company":"{wh}","player":"p1","kind":"patch","target_company":"{isp}"}}"#
         )));
+    }
+
+    #[test]
+    fn a_site_without_power_serves_no_town() {
+        use crate::sim::civ::civ_tick::town::Town;
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        let id = sim.network.companies[0].id.clone();
+        let lineage = sim.network.companies[0].lineage.clone();
+        let spots = [
+            (102, 102),
+            (106, 102),
+            (110, 108),
+            (96, 110),
+            (112, 96),
+            (90, 92),
+            (118, 102),
+            (86, 100),
+        ];
+        let built = spots.iter().any(|(x, y)| {
+            sim.apply_command_json(&format!(
+                r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"tower","x":{x},"y":{y}}}"#
+            ))
+        });
+        assert!(built, "tower should fit near home");
+        let (tx, ty) = sim
+            .buildings
+            .iter()
+            .find(|b| b.kind.name() == "tower")
+            .map(|b| (b.x, b.y))
+            .unwrap();
+        sim.towns.clear();
+        sim.towns.push(Town {
+            id: 9101,
+            lineage: lineage.clone().into(),
+            center: [tx + 5, ty],
+            ..Default::default()
+        });
+        sim.weather.kind = 0;
+        sim.weather.duration = 0;
+        sim.tick_count = 600;
+        sim.tick_network();
+        assert_eq!(
+            sim.network.by_lineage(&lineage).unwrap().towns_connected,
+            0,
+            "a tower with no power cannot serve a town"
+        );
+        let powered = spots.iter().any(|(x, y)| {
+            sim.apply_command_json(&format!(
+                r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"substation","x":{x},"y":{y}}}"#
+            ))
+        });
+        assert!(powered, "substation should fit near home");
+        sim.tick_count = 1200;
+        sim.tick_network();
+        assert_eq!(
+            sim.network.by_lineage(&lineage).unwrap().towns_connected,
+            1,
+            "powered tower serves the town"
+        );
+    }
+
+    #[test]
+    fn a_broke_company_cannot_build() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        let id = sim.network.companies[0].id.clone();
+        sim.network.companies[0].treasury = 0;
+        let before = sim.buildings.len();
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"tower","x":102,"y":102}}"#
+        )));
+        assert_eq!(sim.buildings.len(), before, "nothing is placed for free");
+    }
+
+    #[test]
+    fn sell_kit_cannot_mint_from_a_broke_target_and_waits_between_sales() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"vendor","name":"KitCo","player":"p1"}"#
+        ));
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":130.0,"y":100.0,"kind":"isp","name":"NetTwo","player":"p2"}"#
+        ));
+        let vendor = sim.network.companies[0].id.clone();
+        let buyer = sim.network.companies[1].id.clone();
+        sim.network.companies[1].treasury = 0;
+        let vendor_funds = sim.network.companies[0].treasury;
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{vendor}","player":"p1","kind":"sell_kit","target_company":"{buyer}"}}"#
+        )));
+        assert_eq!(
+            sim.network.companies[0].treasury, vendor_funds,
+            "no money from nothing"
+        );
+        assert_eq!(sim.network.companies[1].treasury, 0);
+        // Cooldown blocks the instant second sale.
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{vendor}","player":"p1","kind":"sell_kit","target_company":"{buyer}"}}"#
+        )));
+    }
+
+    #[test]
+    fn audit_cannot_mint_from_a_broke_target() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"regulator","name":"Rules","player":"p1"}"#
+        ));
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":130.0,"y":100.0,"kind":"isp","name":"NetTwo","player":"p2"}"#
+        ));
+        let reg = sim.network.companies[0].id.clone();
+        let target = sim.network.companies[1].id.clone();
+        sim.network.companies[1].treasury = 0;
+        sim.network.companies[1].sites = 1;
+        let reg_funds = sim.network.companies[0].treasury;
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{reg}","player":"p1","kind":"audit","target_company":"{target}"}}"#
+        )));
+        assert_eq!(
+            sim.network.companies[0].treasury, reg_funds,
+            "audit takes only what is there"
+        );
+    }
+
+    #[test]
+    fn a_named_building_of_another_company_is_not_hit() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":130.0,"y":100.0,"kind":"vendor","name":"KitCo","player":"p2"}"#
+        ));
+        let mine = sim.network.companies[0].id.clone();
+        let other = sim.network.companies[1].id.clone();
+        let spots = [(102, 102), (106, 102), (110, 108), (96, 110), (112, 96), (90, 92)];
+        let built = spots.iter().any(|(x, y)| {
+            sim.apply_command_json(&format!(
+                r#"{{"cmd":"build_for_company","company":"{mine}","player":"p1","kind":"tower","x":{x},"y":{y}}}"#
+            ))
+        });
+        assert!(built);
+        let my_building = sim.buildings.last().unwrap().id;
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"set_relation","company":"{mine}","player":"p1","other":"{other}","relation":"war"}}"#
+        )));
+        let damage_before = sim.buildings.last().unwrap().damage;
+        // Naming a building that is not the target's must be refused.
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{mine}","player":"p1","kind":"sabotage","target_company":"{other}","building_id":{my_building}}}"#
+        )));
+        assert_eq!(sim.buildings.last().unwrap().damage, damage_before);
+    }
+
+    #[test]
+    fn merge_needs_both_sides_and_shares_command() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":130.0,"y":100.0,"kind":"vendor","name":"KitCo","player":"p2"}"#
+        ));
+        let a = sim.network.companies[0].id.clone();
+        let b = sim.network.companies[1].id.clone();
+        // Before any merge, p1 cannot order p2's company.
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"civ_order","company":"{b}","player":"p1","order":"expand"}}"#
+        )));
+        // One side proposes; nothing is live yet.
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"set_relation","company":"{a}","player":"p1","other":"{b}","relation":"merge"}}"#
+        )));
+        assert_eq!(sim.relation_between(&a, &b), Relation::Neutral);
+        // The other side agrees.
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"set_relation","company":"{b}","player":"p2","other":"{a}","relation":"merge"}}"#
+        )));
+        assert_eq!(sim.relation_between(&a, &b), Relation::Merge);
+        // Equal command both ways.
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"civ_order","company":"{b}","player":"p1","order":"expand"}}"#
+        )));
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"civ_order","company":"{a}","player":"p2","order":"trade"}}"#
+        )));
+        // And no attacks between merged partners.
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"hostile_act","company":"{a}","player":"p1","kind":"expose","target_company":"{b}"}}"#
+        )));
+    }
+
+    #[test]
+    fn a_site_must_reach_your_network() {
+        use crate::world::grid::{HEIGHT, WIDTH};
+        use crate::world::tiles::Tile;
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        let id = sim.network.companies[0].id.clone();
+        let lineage = sim.network.companies[0].lineage.clone();
+        let far = (0..HEIGHT as i32)
+            .flat_map(|y| (0..WIDTH as i32).map(move |x| (x, y)))
+            .find(|&(x, y)| {
+                !matches!(sim.grid.get(x, y), Tile::Water | Tile::Rock | Tile::Void)
+                    && !sim.buildings.any_near(x, y, 8, |_| true)
+                    && (x - 100).abs().max((y - 100).abs()) > 120
+            })
+            .expect("dry land far from home");
+        let build = |sim: &mut Simulation| {
+            sim.apply_command_json(&format!(
+                r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"telephone_pole","x":{},"y":{}}}"#,
+                far.0, far.1
+            ))
+        };
+        assert!(!build(&mut sim), "too far from any of your anchors");
+        // Move the whole tribe there: the same spot is now in reach.
+        for o in sim.organisms.iter_mut().filter(|o| o.alive && o.lineage_id == lineage) {
+            o.x = far.0 as f32;
+            o.y = far.1 as f32;
+        }
+        assert!(build(&mut sim), "in reach of your people");
+    }
+
+    #[test]
+    fn an_undersea_cable_can_land_on_water_but_other_sites_cannot() {
+        use crate::world::grid::{HEIGHT, WIDTH};
+        use crate::world::tiles::Tile;
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        let id = sim.network.companies[0].id.clone();
+        sim.network.companies[0].treasury = 1000;
+        let water: Vec<(i32, i32)> = (0..HEIGHT as i32)
+            .flat_map(|y| (0..WIDTH as i32).map(move |x| (x, y)))
+            .filter(|&(x, y)| sim.grid.get(x, y) == Tile::Water)
+            .collect();
+        assert!(!water.is_empty(), "a world has water");
+        let (wx, wy) = water[0];
+        // Put one of the company's people on the shore so the landing is
+        // within reach of its own network.
+        let lineage = sim.network.companies[0].lineage.clone();
+        if let Some(o) = sim
+            .organisms
+            .iter_mut()
+            .find(|o| o.alive && o.lineage_id == lineage)
+        {
+            o.x = wx as f32;
+            o.y = wy as f32;
+        }
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"subsea_cable","x":{wx},"y":{wy}}}"#
+        )), "a cable landing lies on water");
+        // Dry-land kinds still refuse water.
+        let far = water
+            .iter()
+            .copied()
+            .find(|&(x, y)| {
+                let d = (x - wx).abs().max((y - wy).abs());
+                d > 9 && d <= 150
+            })
+            .expect("water far from the first landing, still in cable reach");
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"tower","x":{},"y":{}}}"#,
+            far.0, far.1
+        )));
+    }
+
+    #[test]
+    fn support_funds_and_teaches_a_partner_but_not_a_rival() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":130.0,"y":100.0,"kind":"vendor","name":"KitCo","player":"p2"}"#
+        ));
+        let a = sim.network.companies[0].id.clone();
+        let b = sim.network.companies[1].id.clone();
+        // A few ticks fill the per-lineage era state the teach rule reads.
+        sim.tick_n(5);
+        let (a_money, b_money) = (
+            sim.network.companies[0].treasury,
+            sim.network.companies[1].treasury,
+        );
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"support_company","company":"{a}","player":"p1","target_company":"{b}","kind":"fund"}}"#
+        )));
+        assert_eq!(sim.network.companies[0].treasury, a_money - 50);
+        assert_eq!(sim.network.companies[1].treasury, b_money + 50);
+        // Teaching lifts the partner's tribe, and the teach cooldown holds.
+        let lb = sim.network.companies[1].lineage.clone();
+        sim.lineage_eras
+            .insert(lb.clone().into(), crate::sim::civ::progress::eras::Era::PreStone);
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"support_company","company":"{a}","player":"p1","target_company":"{b}","kind":"teach"}}"#
+        )));
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"support_company","company":"{a}","player":"p1","target_company":"{b}","kind":"teach"}}"#
+        )));
+        // A rival is never helped.
+        assert!(sim.apply_command_json(&format!(
+            r#"{{"cmd":"set_relation","company":"{a}","player":"p1","other":"{b}","relation":"rival"}}"#
+        )));
+        assert!(!sim.apply_command_json(&format!(
+            r#"{{"cmd":"support_company","company":"{a}","player":"p1","target_company":"{b}","kind":"fund"}}"#
+        )));
+    }
+
+    #[test]
+    fn a_contract_is_assigned_paid_once_and_rotates() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        sim.tick_count = 600;
+        sim.tick_network();
+        assert!(
+            !sim.network.companies[0].contract.is_empty(),
+            "a contract starts on the first network tick"
+        );
+        // Force a known, already-met contract.
+        let c = &mut sim.network.companies[0];
+        c.contract = "trust".to_string();
+        c.contract_target = 1;
+        c.contract_reward = 99;
+        c.contract_progress = 0;
+        c.trust = 60.0;
+        c.contracts_done = 0;
+        let before = c.treasury;
+        sim.tick_count = 1200;
+        sim.tick_network();
+        let c = &sim.network.companies[0];
+        assert_eq!(c.contracts_done, 1, "the contract completed once");
+        assert!(c.treasury >= before + 99, "the reward was paid");
+        assert_ne!(c.contract, "trust", "a new contract is assigned");
+    }
+
+    #[test]
+    fn contracts_scale_with_experience() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        let c = &mut sim.network.companies[0];
+        c.contracts_done = 0;
+        assign_contract(c);
+        let (target0, reward0) = (c.contract_target, c.contract_reward);
+        c.contracts_done = 12;
+        assign_contract(c);
+        assert!(
+            c.contract_target > target0 && c.contract_reward > reward0,
+            "{target0}/{reward0} should grow to {}/{}",
+            c.contract_target,
+            c.contract_reward
+        );
     }
 }

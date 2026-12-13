@@ -69,14 +69,11 @@ impl BuildingKind {
             }
             Quarry | Mine | SawMill | Tannery => &[("wood", 18), ("stone", 12)],
             Spaceport | OrbitalLift | FusionPlant | NeuralHub | AiCore | Biodome | Cryolab | NanoFab
-            | Hyperloop | Maglev | Hospital2 | ResearchLab | Megastructure | OrbitalRelay | DeepSpaceRelay => {
-                &[("steel", 200), ("glass", 100)]
-            }
+            | Hyperloop | Maglev | Hospital2 | ResearchLab | Megastructure | OrbitalRelay
+            | DeepSpaceRelay => &[("steel", 200), ("glass", 100)],
             SolarArray | WindFarm | WindTurbine | SolarPanel | ChargingStation | RoboticArm | Drone
             | HoloBoard | NeonSign | ArcadeBox | FoodTruck | RadioTower | SatelliteDish | Crane
-            | GpsGroundStation | SatelliteUplink => {
-                &[("steel", 40), ("glass", 20)]
-            }
+            | GpsGroundStation | SatelliteUplink | SubseaCable => &[("steel", 40), ("glass", 20)],
             Pyramid | Ziggurat | Mausoleum | Mosque | Synagogue | Pagoda | Stupa => &[("stone", 120)],
             Well | Lamppost | Signpost | MarketStall | FoodCart | Cart | Tent | Fence | Gate | Gallows
             | GraveStone | FlagPole | Kiosk | BillBoard | TelephonePole | StreetLight | BusStop

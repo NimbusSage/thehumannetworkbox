@@ -11,13 +11,13 @@
     "help": "ヘルプ",
     "openGitHub": "GitHub を開く",
     "openWebsite": "thehumanbox.com を開く",
-    "about": "The Human Box について",
+    "about": "The Human Network Box について",
     "services": "サービス",
-    "hide": "The Human Box を隠す",
+    "hide": "The Human Network Box を隠す",
     "hideOthers": "ほかを隠す",
     "showAll": "すべてを表示",
     "quit": "終了",
-    "quitApp": "The Human Box を終了",
+    "quitApp": "The Human Network Box を終了",
     "close": "ウインドウを閉じる",
     "resetZoom": "実際のサイズ",
     "zoomIn": "拡大",
@@ -42,13 +42,13 @@
     "about": "v{version}\n永続する人工生命のシミュレーション。\nthehumanbox.com"
   },
   "dialog": {
-    "chooseSaveFolder": "The Human Box が世界を保存するフォルダを選択",
-    "worldSaveFilter": "The Human Box のワールドセーブ",
+    "chooseSaveFolder": "The Human Network Box が世界を保存するフォルダを選択",
+    "worldSaveFilter": "The Human Network Box のワールドセーブ",
     "exportSave": "復元可能なワールドセーブを書き出す",
     "exportBeforeReset": "リセット前に現在の世界を書き出す",
     "resetWorld": "新しいローカルの世界を始めますか？",
     "resetDetail": "現在の世界はこのコンピューターにアーカイブとして残ります。先に別のセーブを書き出すと、持ち運べるバックアップがもう1つ作れます。",
-    "openWindowFailed": "The Human Box はウインドウを開けませんでした"
+    "openWindowFailed": "The Human Network Box はウインドウを開けませんでした"
   },
   "buttons": {
     "ok": "OK",
@@ -71,12 +71,12 @@
     "exitCode": "コード {code}"
   },
   "startFailed": {
-    "title": "The Human Box を起動できませんでした",
-    "simHeading": "The Human Box はローカルのシミュレーションを起動できませんでした",
+    "title": "The Human Network Box を起動できませんでした",
+    "simHeading": "The Human Network Box はローカルのシミュレーションを起動できませんでした",
     "simHint": "詳細はログを確認してください。その後、設定からローカルのシミュレーションを再起動してください。",
-    "settingsHeading": "The Human Box は設定を読み込めませんでした",
+    "settingsHeading": "The Human Network Box は設定を読み込めませんでした",
     "settingsHint": "上に示したファイルを修復または削除してから、アプリを再起動してください。既存の世界は変更されていません。",
-    "pageTitle": "The Human Box — 起動エラー",
+    "pageTitle": "The Human Network Box — 起動エラー",
     "devtools": "詳細は開発者ツールで確認できます。macOS は {mac}、Windows/Linux は {win} で開きます。",
     "rendererFailed": "画面を読み込めませんでした。"
   },

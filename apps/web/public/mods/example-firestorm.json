@@ -2,7 +2,7 @@
   "version": 1,
   "id": "firestorm",
   "name": "Firestorm",
-  "author": "The Human Box",
+  "author": "The Human Network Box",
   "description": "An example mod: three new powers built from the ones the dock already has. Copy it, change the numbers and import it again.",
   "groups": [{ "id": "storms", "label": "storms", "icon": "🔥" }],
   "actions": [

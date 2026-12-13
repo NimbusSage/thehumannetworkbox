@@ -5,7 +5,7 @@ pub fn apply(ctx: &mut ActionCtx) -> f32 {
     }
     let o = ctx.org_mut();
     let cur = o.tools.get("preserved").copied().unwrap_or(0);
-    o.tools.insert("preserved".to_string(), cur + 1);
+    o.tools.insert("preserved".to_string(), cur.saturating_add(1));
     ctx.think("salting meat");
     ctx.discover("salt-curing", "learned to salt meat");
     0.008

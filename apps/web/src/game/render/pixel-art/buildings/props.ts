@@ -348,6 +348,125 @@ export const foodTruck = (look: Look) =>
     ),
   )
 
+export const subseaCable = (look: Look) =>
+  prop(
+    look,
+    rows(
+      'subseacable',
+      '...o.....o..',
+      '...o.....o..',
+      '.oooooooooo.',
+      '.stttttttuv.',
+      '.stwwttttuv.',
+      '.stwwttttuv.',
+      '.stttttttuv.',
+      '.zvvvvvvvvz.',
+      '.lLlLlLlLlL.',
+      '..L.L.L.L...',
+    ),
+  )
+
+export const gpsStation = (look: Look) => {
+  const lit = isLit(look)
+  const a = new Art(18, 20)
+  // Concrete pad and the cable trunk running off it.
+  a.rect(3, 15, 12, 3, C.grey6)
+  a.hline(2, 18, 14, C.grey5)
+  a.hline(1, 17, 2, C.grey4)
+  a.hline(15, 17, 2, C.grey4)
+  // Tripod mast.
+  a.vline(9, 9, 7, C.grey8)
+  a.set(8, 12, C.grey8)
+  a.set(10, 12, C.grey8)
+  a.set(7, 17, C.grey8)
+  a.set(11, 17, C.grey8)
+  // Dish and its feed.
+  a.rect(7, 5, 5, 4, C.grey8)
+  a.rect(8, 6, 3, 2, lit ? C.gold5 : C.blue4)
+  a.set(9, 4, C.grey7)
+  // Antenna and beacon.
+  a.vline(9, 2, 3, C.grey7)
+  a.set(9, 1, lit ? C.gold4 : C.red3)
+  // Three satellites of the constellation, in a ring.
+  a.set(3, 3, C.green3)
+  a.set(14, 4, C.green2)
+  a.set(12, 1, C.green2)
+  return finish(a)
+}
+
+export const satelliteUplink = (look: Look) => {
+  const lit = isLit(look)
+  const a = new Art(22, 24)
+  // Equipment shelter and its plinth.
+  a.rect(6, 19, 10, 3, C.grey6)
+  a.hline(5, 22, 12, C.grey5)
+  // Mast.
+  a.vline(11, 13, 7, C.grey8)
+  // The big dish, its face and feed.
+  a.rect(5, 6, 12, 8, C.grey8)
+  a.rect(7, 8, 8, 4, lit ? C.gold5 : C.blue4)
+  a.set(11, 5, C.grey7)
+  a.vline(11, 2, 4, C.grey7)
+  a.set(11, 1, lit ? C.gold4 : C.red3)
+  // Signal going up and out.
+  a.set(3, 4, C.blue3)
+  a.set(19, 6, C.blue3)
+  a.set(2, 2, C.blue2)
+  a.set(20, 3, C.blue2)
+  return finish(a)
+}
+
+export const deepSpaceRelay = (look: Look) => {
+  const lit = isLit(look)
+  const a = new Art(26, 28)
+  // Pad and legs.
+  a.rect(4, 24, 18, 3, C.grey6)
+  a.hline(3, 26, 20, C.grey5)
+  a.vline(8, 20, 5, C.grey8)
+  a.vline(17, 20, 5, C.grey8)
+  // The big dish and its feed tower.
+  a.rect(6, 8, 14, 10, C.grey8)
+  a.rect(8, 10, 10, 6, lit ? C.gold5 : C.blue4)
+  a.set(13, 7, C.grey7)
+  a.vline(13, 3, 5, C.grey7)
+  a.set(13, 2, lit ? C.gold4 : C.red3)
+  // The signal going out into deep space.
+  for (let i = 0; i < 4; i++) {
+    a.set(2, 15 + i * 2, C.blue2)
+    a.set(23, 14 + i * 2, C.blue2)
+  }
+  a.hline(1, 12, 3, C.blue3)
+  a.hline(22, 11, 3, C.blue3)
+  return finish(a)
+}
+
+export const orbitalRelay = (look: Look) => {
+  const lit = isLit(look)
+  const a = new Art(24, 26)
+  // Pad and mast.
+  a.rect(3, 22, 18, 3, C.grey6)
+  a.hline(2, 24, 20, C.grey5)
+  a.vline(12, 16, 6, C.grey8)
+  // Ground dish.
+  a.rect(9, 12, 7, 5, C.grey8)
+  a.rect(10, 13, 5, 3, lit ? C.gold5 : C.blue4)
+  a.set(12, 11, C.grey7)
+  a.vline(12, 7, 4, C.grey7)
+  a.set(12, 6, lit ? C.gold4 : C.red3)
+  // The relay ring, with two satellites on it.
+  a.set(4, 13, C.blue3)
+  a.set(20, 13, C.blue3)
+  a.set(6, 15, C.blue2)
+  a.set(18, 15, C.blue2)
+  a.set(5, 11, C.blue3)
+  a.set(19, 11, C.blue3)
+  a.set(8, 9, C.blue2)
+  a.set(16, 9, C.blue2)
+  a.rect(3, 10, 2, 1, C.grey7)
+  a.rect(19, 14, 2, 1, C.grey7)
+  return finish(a)
+}
+
 export const substation = (look: Look) =>
   prop(
     look,

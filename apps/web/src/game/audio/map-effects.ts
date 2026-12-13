@@ -72,6 +72,7 @@ const motifs = {
   decline_relation: [659, 523],
   hostile_act: [220, 147, 110],
   add_ai_company: [330, 262, 440, 587],
+  support_company: [523, 659, 880],
   inspireTribe: [440, 554, 880],
 } as const
 

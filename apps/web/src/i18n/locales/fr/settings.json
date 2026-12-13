@@ -154,7 +154,7 @@
     "autoUpdateDesc": "Recherche les nouvelles versions et propose de les installer.",
     "startup": "Démarrage et arrière-plan",
     "launchAtSignIn": "Lancer à la connexion",
-    "launchAtSignInDesc": "Ouvre The Human Box lorsque vous vous connectez.",
+    "launchAtSignInDesc": "Ouvre The Human Network Box lorsque vous vous connectez.",
     "startHidden": "Démarrer masqué",
     "startHiddenDesc": "Démarre dans la zone de notification sans ouvrir de fenêtre.",
     "pauseWhenHidden": "Mettre en pause si masqué",

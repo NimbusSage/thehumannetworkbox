@@ -1,6 +1,6 @@
 # How tribes invent their own languages in a Rust civilization sim
 
-I'm building [The Human Box](https://thehumanbox.com), a civ sim that runs in the browser. Stone Age people wander around, find food, pair up, form tribes, fight, and eventually build towns. The sim is all Rust compiled to wasm, and it's MIT on GitHub: [1homsi/thehumanbox](https://github.com/1homsi/thehumanbox).
+I'm building [The Human Network Box](https://thehumanbox.com), a civ sim that runs in the browser. Stone Age people wander around, find food, pair up, form tribes, fight, and eventually build towns. The sim is all Rust compiled to wasm, and it's MIT on GitHub: [1homsi/thehumanbox](https://github.com/1homsi/thehumanbox).
 
 The thing people ask about most is the languages. Tribes start with words nobody designed, and a few generations later the tribe next door has a different word for food, fire and home. I don't have a linguistics model. It's a handful of small rules in one file, [`crates/sim-core/src/organism/vocabulary.rs`](https://github.com/1homsi/thehumanbox/blob/main/crates/sim-core/src/organism/vocabulary.rs), plus the few places in the sim that call them. Here's how it works.
 

@@ -162,8 +162,44 @@ fn glyph(c: char) -> Option<[u8; 7]> {
     })
 }
 
-fn draw_text(img: &mut RgbaImage, text: &str, x: u32, y: u32, scale: u32, color: [u8; 3]) {
-    let mut cur_x = x;
+/// The project mark, a living network inside a box, as a 13×13 glyph
+/// drawn one pixel per cell. Kept in step with scripts/brand-icons.mjs.
+const MARK: &[&str] = &[
+    ".............",
+    ".###########.",
+    ".#.........#.",
+    ".#.........#.",
+    ".#..c...c..#.",
+    ".#...l.l...#.",
+    ".#....l....#.",
+    ".#....gg...#.",
+    ".#....gg...#.",
+    ".#....l....#.",
+    ".#...l.l...#.",
+    ".#..c...c..#.",
+    ".###########.",
+];
+
+fn draw_mark(img: &mut RgbaImage, x: u32, y: u32) {
+    for (ry, row) in MARK.iter().enumerate() {
+        for (cx, ch) in row.chars().enumerate() {
+            let color = match ch {
+                '#' => [36, 53, 77],
+                'l' => [43, 106, 156],
+                'c' => [127, 212, 255],
+                'g' => [255, 209, 102],
+                _ => continue,
+            };
+            let px = x + cx as u32;
+            let py = y + ry as u32;
+            if px < img.width() && py < img.height() {
+                img.put_pixel(px, py, Rgba([color[0], color[1], color[2], 255]));
+            }
+        }
+    }
+}
+
+fn draw_text(img: &mut RgbaImage, text: &str, x: u32, y: u32, scale: u32, color: [u8; 3]) {    let mut cur_x = x;
     for ch in text.chars() {
         let Some(rows) = glyph(ch.to_ascii_uppercase()) else {
             cur_x += 6 * scale;
@@ -269,13 +305,22 @@ pub fn render(snap: &OgSnapshot) -> Vec<u8> {
         }
     }
 
-    // Header band (dark) + title text.
+    // Header band (dark) + the mark, the wordmark and a tagline.
     for py in 0..HEADER_H {
         for px in 0..OG_W {
             img.put_pixel(px, py, Rgba([10, 10, 16, 235]));
         }
     }
-    draw_text(&mut img, "THE HUMAN BOX", 16, 6, 2, [220, 215, 200]);
+    draw_mark(&mut img, 16, 8);
+    draw_text(&mut img, "THE HUMAN NETWORK BOX", 40, 5, 2, [220, 215, 200]);
+    draw_text(
+        &mut img,
+        "A NETWORK CIVILISATION SANDBOX",
+        40,
+        20,
+        1,
+        [140, 160, 190],
+    );
 
     // Status ribbon along the bottom: alive pop · era · tick. Drawn
     // over a translucent dark strip so it stays legible against any

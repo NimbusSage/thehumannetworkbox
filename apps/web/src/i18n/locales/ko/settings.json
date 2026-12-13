@@ -154,7 +154,7 @@
     "autoUpdateDesc": "새 버전을 확인하고 설치를 제안합니다.",
     "startup": "시작 및 백그라운드",
     "launchAtSignIn": "로그인할 때 실행",
-    "launchAtSignInDesc": "로그인할 때 The Human Box를 엽니다.",
+    "launchAtSignInDesc": "로그인할 때 The Human Network Box를 엽니다.",
     "startHidden": "숨긴 상태로 시작",
     "startHiddenDesc": "창을 열지 않고 트레이에서 시작합니다.",
     "pauseWhenHidden": "숨기면 일시 정지",

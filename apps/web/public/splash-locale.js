@@ -4,19 +4,19 @@
 // The table holds the splash's five strings per language: waking, still going, reload, downloading, aria label.
 (function () {
   var T = {
-    en: ['waking the world…', 'still going. big worlds can take a little while to wake up.', 'reload', 'downloading', 'Loading The Human Box'],
-    de: ['Welt wird geweckt…', 'Es läuft noch. Große Welten brauchen einen Moment zum Aufwachen.', 'neu laden', 'lädt herunter', 'The Human Box wird geladen'],
-    es: ['despertando el mundo…', 'Sigue en marcha. Los mundos grandes pueden tardar un poco en despertar.', 'recargar', 'descargando', 'Cargando The Human Box'],
-    fr: ['réveil du monde…', 'Toujours en cours. Les grands mondes peuvent mettre un peu de temps à se réveiller.', 'recharger', 'téléchargement', 'Chargement de The Human Box'],
-    it: ['il mondo si sta risvegliando…', 'Ancora in corso. I mondi grandi possono impiegare un po’ di tempo a risvegliarsi.', 'ricarica', 'download in corso', 'Caricamento di The Human Box'],
-    ja: ['世界を目覚めさせています…', 'まだ読み込み中です。大きな世界は起動に少し時間がかかることがあります。', '再読み込み', 'ダウンロード中', 'The Human Box を読み込み中'],
-    ko: ['세상을 깨우는 중…', '아직 진행 중입니다. 큰 세계는 깨어나는 데 잠시 시간이 걸릴 수 있습니다.', '새로고침', '다운로드 중', 'The Human Box 불러오는 중'],
-    pl: ['budzenie świata…', 'Wciąż trwa. Duże światy mogą budzić się chwilę dłużej.', 'przeładuj', 'pobieranie', 'Wczytywanie The Human Box'],
-    'pt-BR': ['acordando o mundo…', 'Ainda em andamento. Mundos grandes podem levar um tempo para acordar.', 'recarregar', 'baixando', 'Carregando The Human Box'],
-    ru: ['мир просыпается…', 'Всё ещё загружается. Большим мирам нужно немного времени, чтобы проснуться.', 'перезагрузить', 'загрузка', 'Загрузка The Human Box'],
-    tr: ['dünya uyandırılıyor…', 'Hâlâ devam ediyor. Büyük dünyaların uyanması biraz zaman alabilir.', 'yeniden yükle', 'indiriliyor', 'The Human Box yükleniyor'],
-    uk: ['світ прокидається…', 'Ще триває. Великим світам може знадобитися трохи часу, щоб прокинутися.', 'перезавантажити', 'завантаження', 'Завантаження The Human Box'],
-    'zh-CN': ['正在唤醒世界…', '仍在进行中。大型世界需要一点时间才能醒来。', '重新加载', '下载中', '正在加载 The Human Box']
+    en: ['waking the world…', 'still going. big worlds can take a little while to wake up.', 'reload', 'downloading', 'Loading The Human Network Box'],
+    de: ['Welt wird geweckt…', 'Es läuft noch. Große Welten brauchen einen Moment zum Aufwachen.', 'neu laden', 'lädt herunter', 'The Human Network Box wird geladen'],
+    es: ['despertando el mundo…', 'Sigue en marcha. Los mundos grandes pueden tardar un poco en despertar.', 'recargar', 'descargando', 'Cargando The Human Network Box'],
+    fr: ['réveil du monde…', 'Toujours en cours. Les grands mondes peuvent mettre un peu de temps à se réveiller.', 'recharger', 'téléchargement', 'Chargement de The Human Network Box'],
+    it: ['il mondo si sta risvegliando…', 'Ancora in corso. I mondi grandi possono impiegare un po’ di tempo a risvegliarsi.', 'ricarica', 'download in corso', 'Caricamento di The Human Network Box'],
+    ja: ['世界を目覚めさせています…', 'まだ読み込み中です。大きな世界は起動に少し時間がかかることがあります。', '再読み込み', 'ダウンロード中', 'The Human Network Box を読み込み中'],
+    ko: ['세상을 깨우는 중…', '아직 진행 중입니다. 큰 세계는 깨어나는 데 잠시 시간이 걸릴 수 있습니다.', '새로고침', '다운로드 중', 'The Human Network Box 불러오는 중'],
+    pl: ['budzenie świata…', 'Wciąż trwa. Duże światy mogą budzić się chwilę dłużej.', 'przeładuj', 'pobieranie', 'Wczytywanie The Human Network Box'],
+    'pt-BR': ['acordando o mundo…', 'Ainda em andamento. Mundos grandes podem levar um tempo para acordar.', 'recarregar', 'baixando', 'Carregando The Human Network Box'],
+    ru: ['мир просыпается…', 'Всё ещё загружается. Большим мирам нужно немного времени, чтобы проснуться.', 'перезагрузить', 'загрузка', 'Загрузка The Human Network Box'],
+    tr: ['dünya uyandırılıyor…', 'Hâlâ devam ediyor. Büyük dünyaların uyanması biraz zaman alabilir.', 'yeniden yükle', 'indiriliyor', 'The Human Network Box yükleniyor'],
+    uk: ['світ прокидається…', 'Ще триває. Великим світам може знадобитися трохи часу, щоб прокинутися.', 'перезавантажити', 'завантаження', 'Завантаження The Human Network Box'],
+    'zh-CN': ['正在唤醒世界…', '仍在进行中。大型世界需要一点时间才能醒来。', '重新加载', '下载中', '正在加载 The Human Network Box']
   };
   // The same rules as matchLocale in src/i18n/index.ts: `en_US.UTF-8` reads as `en-US`, and `C` or `POSIX` names no language.
   function match(tag) {

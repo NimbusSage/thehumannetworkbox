@@ -182,3 +182,10 @@
 /* Network relations rows. */
 .network-modal .network-rel { padding: 8px; margin: 8px 0; border: 1px solid rgba(128,128,128,.35); border-radius: 6px; }
 .network-modal .network-rel p { margin: 4px 0; }
+
+/* Pixel emblems for the six company kinds (see kind-emblem.tsx). */
+.kind-emblem { display: inline-block; vertical-align: -2px; margin-right: 3px; image-rendering: pixelated; }
+
+/* Contract progress: a thin signal bar under the company summary. */
+.network-modal .network-progress { height: 6px; margin: 2px 0 8px; background: rgba(255,255,255,.12); border-radius: 3px; overflow: hidden; }
+.network-modal .network-progress > i { display: block; height: 100%; background: linear-gradient(90deg, #2b6a9c, #7fd4ff); transition: width .3s steps(6, end); }

@@ -9,7 +9,7 @@ import {
 } from "./navigation-guard";
 
 test("only the renderer document can load in the main window", () => {
-  const rendererFile = "/Applications/The Human Box.app/Contents/Resources/app/dist/renderer/index.html";
+  const rendererFile = "/Applications/The Human Network Box.app/Contents/Resources/app/dist/renderer/index.html";
   const allowed = `${pathToFileURL(rendererFile).toString()}?desktop=1&api=http%3A%2F%2F127.0.0.1%3A1`;
 
   assert.equal(isRendererNavigation(allowed, rendererFile), true);
@@ -23,7 +23,7 @@ test("only the renderer document can load in the main window", () => {
 });
 
 test("only fullscreen and sanitized clipboard writes are allowed for the renderer", () => {
-  const rendererFile = "/Applications/The Human Box.app/Contents/Resources/app/dist/renderer/index.html";
+  const rendererFile = "/Applications/The Human Network Box.app/Contents/Resources/app/dist/renderer/index.html";
   const rendererUrl = pathToFileURL(rendererFile).toString();
 
   assert.equal(isAllowedRendererPermission("fullscreen", rendererUrl, true, rendererFile), true);

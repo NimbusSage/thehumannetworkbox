@@ -177,7 +177,7 @@ export function requireExistingDataRootIdentity(
     throw new Error(`save folder is not a directory: ${resolvedRoot}`);
   if (!fs.existsSync(dataRootIdentityPath(resolvedRoot))) {
     throw new Error(
-      `save folder contains worlds but has no existing The Human Box data-root identity: ${resolvedRoot}`,
+      `save folder contains worlds but has no existing The Human Network Box data-root identity: ${resolvedRoot}`,
     );
   }
   return parseDataRootIdentity(resolvedRoot);
@@ -206,7 +206,7 @@ export function assertEmptyOrIdentifiedDataRoot(root: string): void {
   }
   if (fs.readdirSync(resolvedRoot).some((name) => !isOperatingSystemMetadata(name))) {
     throw new Error(
-      "the selected custom save folder is not empty and has no existing The Human Box data-root identity",
+      "the selected custom save folder is not empty and has no existing The Human Network Box data-root identity",
     );
   }
 }
@@ -251,7 +251,7 @@ export function requireOrUpgradeDataRootIdentity(
   if (fs.existsSync(markerPath)) return parseDataRootIdentity(resolvedRoot);
   if (!containsRecognizableExistingWorld(resolvedRoot)) {
     throw new Error(
-      `configured save folder is empty or is not recognized as The Human Box data: ${resolvedRoot}`,
+      `configured save folder is empty or is not recognized as The Human Network Box data: ${resolvedRoot}`,
     );
   }
   return initializeDataRootIdentity(resolvedRoot);

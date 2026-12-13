@@ -68,7 +68,7 @@ import { getLocale, matchLocale, setLocale, t } from "./i18n";
 import { appMenuTemplate } from "./app-menu";
 import { handleSecondLaunch } from "./single-instance";
 
-app.setName("The Human Box");
+app.setName("The Human Network Box");
 
 const isDev = !app.isPackaged;
 const build = readBuild();
@@ -210,7 +210,7 @@ async function createWindow(): Promise<void> {
     height: winState.height,
     minWidth: 1000,
     minHeight: 700,
-    title: "The Human Box",
+    title: "The Human Network Box",
     backgroundColor: "#0c0a08",
     icon: appIconPath(app.isPackaged, process.resourcesPath, __dirname),
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
@@ -500,7 +500,7 @@ function buildTray(): void {
       img = img.resize({ width: 22, height: 22 });
     }
     tray = new Tray(img);
-    tray.setToolTip("The Human Box");
+    tray.setToolTip("The Human Network Box");
     const update = (): void => {
       if (!tray) return;
       const hasGameWindow = mainWindow !== null;
@@ -557,7 +557,7 @@ function buildTray(): void {
             click: () => {
               const ver = app.getVersion();
               notifyMilestone(
-                "The Human Box",
+                "The Human Network Box",
                 t("notify.about", { version: ver }),
               );
             },
@@ -866,7 +866,7 @@ async function showRestartFailure(error: unknown): Promise<void> {
   const shown = await withErrorDialog("restart failure", async () => {
     const box: Electron.MessageBoxOptions = {
       type: "error",
-      title: "The Human Box",
+      title: "The Human Network Box",
       ...prompt,
     };
     const { response } =
@@ -922,7 +922,7 @@ async function offerSimRestart(
   const shown = await withErrorDialog("unexpected exit", async () => {
     const options: Electron.MessageBoxOptions = {
       type: "error",
-      title: "The Human Box",
+      title: "The Human Network Box",
       message: t("simStopped.message"),
       detail: t("simStopped.detail", {
         status: signal ?? t("simStopped.exitCode", { code: String(code) }),

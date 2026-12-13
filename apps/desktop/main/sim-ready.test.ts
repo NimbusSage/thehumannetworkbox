@@ -104,7 +104,7 @@ test("a simulation of another protocol fails at once, naming its build and what 
     (error: Error) => {
       assert.match(error.message, /version 0\.6\.0 \(no protocol\)/);
       assert.match(error.message, new RegExp(`needs protocol ${SIM_WIRE_PROTOCOL}\\b`));
-      assert.match(error.message, /Quit any other copy of The Human Box/);
+      assert.match(error.message, /Quit any other copy of The Human Network Box/);
       return true;
     },
   );

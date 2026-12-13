@@ -1,4 +1,4 @@
-<h1 align="center">The Human Box</h1>
+<h1 align="center">The Human Network Box</h1>
 
 <p align="center">
   <b>A free browser sim where Stone Age tribes invent, fight and evolve. No install needed.</b>
@@ -7,7 +7,7 @@
 <h2 align="center"><a href="https://thehumanbox.com/?utm_source=github&utm_medium=readme">▶ Play in your browser</a></h2>
 
 <p align="center">
-  <a href="https://thehumanbox.com/?utm_source=github&utm_medium=readme"><img src="docs/readme-hero.gif" alt="A harbour town wakes at sunrise in The Human Box: ships come in, and people walk between the temple, the castle and the windmill" width="800" /></a>
+  <a href="https://thehumanbox.com/?utm_source=github&utm_medium=readme"><img src="docs/readme-hero.gif" alt="A harbour town wakes at sunrise in The Human Network Box: ships come in, and people walk between the temple, the castle and the windmill" width="800" /></a>
 </p>
 
 <p align="center">
@@ -30,19 +30,23 @@
   <a href="docs/FAQ.md">FAQ</a>
 </p>
 
-Autonomous people learn, form tribes, develop language, build cities, found
-religions, declare wars, sign treaties, invent computers and pass culture across
-generations, through 45 eras. Watch, or play god: answer their prayers, reshape
-the land, send blessings, plagues and disasters.
-
-This fork (`docs/NETWORKBOX.md`) also turns god commands into company commands.
+A living network civilisation. People are born, learn, form communities, build
+towns, trade, fight, invent and pass culture on through 45 eras - from signal
+fires to the quantum mesh. You run a company inside it: found an ISP, vendor,
+white hat, black hat, mesh network or regulator, give orders, lay lines, raise
+towers, serve towns, make allies and rivals, and merge networks at the highest
+trust. The world lives with or without you; the god tools are still there as
+the environment's control surface (`docs/NETWORKBOX.md`, `docs/LORE.md`).
 Found an ISP, vendor, white hat, black hat, mesh or regulator company. Give
 direct and civ orders. Build power, towers, data centres and hyperscale
 campuses. Build GPS ground stations and space relays (satellite uplink,
 orbit relay, deep-space relay) for precision and huge range at growing
-delay. Make allies, rivals and wars. Play with friends by one room link:
+delay. Make allies, rivals, wars, and merge two networks into one at the
+highest trust. Play with friends by one room link:
 run the server with `THB_ROOMS=1 THB_SANDBOX=1`, make a room in the Network
-panel, and send the link.
+panel, and send the link. Hosts can tune pacing with
+`THB_NETWORK_TICK_EVERY` and allow open (passwordless) rooms with `THB_OPEN_ROOMS=1`.
+Keeping this fork in step with upstream is described in `docs/UPSTREAM.md`.
 
 The whole simulation is Rust compiled to WebAssembly and runs on your device,
 with nothing to sign up for. Every thought, conversation and chronicle is
@@ -51,7 +55,7 @@ written by the simulation itself. Your world saves locally and can be exported.
 ## Structure
 
 ```
-thehumanbox/
+thehumannetworkbox/
 ├── apps/
 │   ├── web/        React/Vite frontend; the pixel map is drawn with xipjs (WebGL2)
 │   ├── desktop/    Electron app that wraps the web client and the native simulation

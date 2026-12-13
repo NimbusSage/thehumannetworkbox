@@ -10,6 +10,12 @@ run exchanges and data centres, serve people, fight faults and attacks,
 and grow from telegraph to orbital quantum networks. Open sandbox:
 no hard win. Scores are optional and local.
 
+**Words.** A *company* is one player's or AI's organisation, bound to one
+lineage (tribe) of living people. *People* or *organisms* are the workers,
+residents and customers inside towns; a company's population and served
+residents come from them. The code calls an organism an *org*, so the game
+keeps *company* for the organisation.
+
 ## Factions (all parts of real networks)
 
 1. **Corporate ISP/Telco** — backbone lines, towers, exchanges. Sells
@@ -154,11 +160,32 @@ Only the shown names and discovery flavour change.
 | Space | Cloud & Streaming | spaceflight, satellite_network, telescopes |
 | Digital | Fibre & 5G | microchip, mobile, cloud |
 | Quantum | Mesh Everything | quantum_compute, crypto, entanglement |
-| Solar | Orbital Networks | (unchanged later steps) |
-| Fusion onwards | grid-scale, orbital, quantum internet, post-scarcity networks | unchanged enum order |
+| Solar | Orbital Networks | (later steps keep their gates) |
 
-Calls: `EraTribe` accepts old and new names. Old names keep working
-in saves and links.
+The rest of the ladder keeps its cosmic arc with a network word:
+
+| Step | Name | Step | Name |
+|---|---|---|---|
+| Fusion | Fusion Grid | Stellar | Stellar Network |
+| Genetic | Gene Network | Nebular | Nebular Cloud |
+| Orbital | Orbital Ring | Universal | Universal Net |
+| Lunar | Lunar Relay | Multiverse | Multiverse Mesh |
+| Martian | Mars Relay | Transcendent | Transcendent Signal |
+| Cyber | Cybernet | Eldritch | Eldritch Transmission |
+| Neural | Neural Mesh | Voidborn | Voidborn |
+| Posthuman | Post-Human Net | Chronal | Chronal Relay |
+| Interstellar | Interstellar Link | Akashic | Akashic Archive |
+| Singularity | Singularity Core | Entropic | Entropic Noise |
+| Galactic | Galactic Backbone | Oneiric | Oneiric Dreamnet |
+| Dyson | Dyson Swarm | Mythic | Mythic Lore |
+| Kardashev2 | Kardashev II | Demiurge | Demiurge |
+| Kardashev3 | Kardashev III | Pantheon | Pantheon |
+| | | Omega | Omega Point |
+| | | Rebirth | Rebirth |
+
+Calls: `EraTribe` accepts the shown name or the stable era id. Old
+ids (`bronze`, `fusion`, ...) keep working through `Era::id()`, so a
+rename never breaks a save or a link.
 
 ## Control model (Empire Earth style, two levels)
 
@@ -385,7 +412,8 @@ is one world state. It is not per tile. No random draw is spent.
 
 The coverage ring on the map still shows catalog reach. It does
 not shrink in rain yet. Income still comes from towns served.
-A deep-space relay in rain reaches 70 tiles, not 140.
+A deep-space relay in rain reaches 70 tiles, not 140. (Slice 11
+supersedes the ring part: the ring now draws the reach right now.)
 
 Checks for slice 10: network tests 20 passed. The new test
 builds an uplink, counts towns in clear weather, then sets rain
@@ -471,8 +499,9 @@ plain list for now. A packed bit form is a later slice.
 In room mode the server filters sight lists per player. A member
 client gets only circles for companies it owns. The host client
 gets all circles. With rooms off the server sends frames as
-before, with no filter. A client with no valid token gets empty
-lists in room mode. The web client sends its room token as
+before, with no filter. (Slice 16 corrects this paragraph: the
+first version of the filter did not work on real frames, and a
+client with no valid token used to get the full frame.) The web client sends its room token as
 `?token=` on the socket URL. It sends the same token as a header
 on the snapshot request. The rest of the frame is not filtered.
 Any client can still read company stats, towns, and creatures
@@ -494,3 +523,72 @@ close zoom in game and set world rain by play, then look again.
 The automated checks prove the data path. The look itself is
 not proved by this shot. Checks: fog canvas found, sky mark and
 ring found, no page errors.
+
+## Hardening and the merge bond (slice 16)
+
+Review found real holes; this slice closes them.
+
+- **The room sight filter works now.** It used to decode frames through
+  a JSON value, which real frames cannot be (they carry byte arrays), so
+  every member silently got the full frame. It decodes MessagePack
+  directly now, and a test uses a frame with a binary field.
+- **A room is a real gate.** With rooms on, a websocket or snapshot with
+  no valid token gets nothing (401). The web opens the join panel from a
+  friend link and reloads after joining, so the socket reconnects with
+  the token. (This corrects the earlier claim that a no-token client got
+  empty sight lists: it used to get the whole frame.)
+- **Power and bandwidth bite.** A town is served only while the company
+  has spare capacity. A site with no power serves no town, and allies or
+  merged partners can only share what they can carry. Power plants and
+  bandwidth are now part of the loop, not a score number.
+- **No free money.** `sell_kit`, `audit` and the ally patch fee move only
+  what the other side really has; `sell_kit` and `expose` have cooldowns.
+  A company cannot build without the treasury to pay.
+- **Named targets are checked.** A `hostile_act` with a `building_id`
+  only hits a building that belongs to the named target company.
+- **Merge bond.** The highest-trust relation. Both sides must agree. In a
+  merged network each side may give orders and build for the other's
+  company too, coverage and trade routes are shared, and neither side can
+  attack the other (patch is the one allowed act). Breaking it costs 70
+  trust.
+- **Business collaboration.** `support_company` lets you back a partner:
+  `fund` moves your credits into their treasury and `teach` lifts their
+  tribe to the next discovery. It is refused only against a rival, at war,
+  or under embargo. This is how a company that cannot build a thing itself
+  pushes along the partner that can.
+- **Undersea cables and continents.** `subsea_cable` is a landing that may
+  stand on water (every other site needs dry land) with a 220-tile reach, so
+  a company on one continent can serve towns on another. The world already
+  has several landmasses; the cable is what connects them.
+- **Defeat and refound.** Defeat means no living people *and* no site.
+  Refounding costs 50 credits and carries the old sites to the new
+  company.
+- **Rooms are bounded and hashed properly.** Passwords use Argon2id, not
+  one fast SHA-256. Rooms expire after 12 idle hours, the store is capped,
+  a room holds at most 16 players, and a token dies with its room.
+- **Pacing and open rooms are host config.** `THB_NETWORK_TICK_EVERY`
+  (60..60000) tunes the network tick (default 1200: one network pass per 1200 ticks), rooms need a password by default
+  (`THB_OPEN_ROOMS=1` allows open rooms), and the in-game speed control still scales the world
+  live. See `apps/server/.env.example`.
+- **Smaller fixes.** Fog cells honour a migrated world's grid origin.
+  A relation can be declined by lineage as well as id. Room members no
+  longer see the god dock or host-only panel controls. The three new
+  building kinds have their own look instead of sharing a sprite, and the
+  themed era names have their own translatable words.
+
+- **Your network grows from itself.** A new site must be within the reach
+  of one of your own sites, or within 32 tiles of your town or your people.
+  Long-range sites are stepping stones: a radio tower reaches 26, a
+  satellite uplink 60, an undersea cable 220. Placement is a plan now, not a
+  map-wide scatter.
+- **Contracts give the company loop a goal.** Each company works one
+  standing contract at a time (serve towns, run sites, connected people,
+  credits earned, trust, an ally or merge, a satellite uplink). Meeting it
+  pays credits and score, then the next one starts. The ladder is
+  deterministic and cycles in `CONTRACTS`, and the panel shows progress.
+- **The name is The Human Network Box.** The web title, header, share card,
+  notification, manifest, splash text, desktop app name and every locale
+  say the new name (short form NetworkBox).
+
+Keeping upstream work without hurting the fork is written down in
+`docs/UPSTREAM.md`.

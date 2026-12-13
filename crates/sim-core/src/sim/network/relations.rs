@@ -13,6 +13,9 @@ pub enum Relation {
     Ally,
     /// Both sides agreed. Cheap trade and shared power/coverage routing.
     TradePact,
+    /// Both sides agreed at the highest trust: the two networks act as
+    /// one. Each side may give orders for the other's company too.
+    Merge,
     /// Agreed stop to fighting. No attacks while it lasts.
     Truce,
     /// One-sided dislike. Sabotage and raids are legal, trust falls.
@@ -57,6 +60,7 @@ impl Relation {
             "neutral" | "none" => Self::Neutral,
             "ally" | "alliance" => Self::Ally,
             "trade_pact" | "partner" | "pact" => Self::TradePact,
+            "merge" | "merged" | "fusenet" => Self::Merge,
             "truce" | "ceasefire" => Self::Truce,
             "rival" | "rivalry" => Self::Rival,
             "war" | "at_war" => Self::War,
@@ -70,6 +74,7 @@ impl Relation {
             Relation::Neutral => "neutral",
             Relation::Ally => "ally",
             Relation::TradePact => "trade_pact",
+            Relation::Merge => "merge",
             Relation::Truce => "truce",
             Relation::Rival => "rival",
             Relation::War => "war",
@@ -82,6 +87,7 @@ impl Relation {
             Relation::Neutral => "Neutral",
             Relation::Ally => "Ally",
             Relation::TradePact => "Trade partner",
+            Relation::Merge => "Merged network",
             Relation::Truce => "Truce",
             Relation::Rival => "Rival",
             Relation::War => "At war",
@@ -91,7 +97,10 @@ impl Relation {
 
     /// Relations that need the other side to agree first.
     pub fn needs_agreement(self) -> bool {
-        matches!(self, Relation::Ally | Relation::TradePact | Relation::Truce)
+        matches!(
+            self,
+            Relation::Ally | Relation::TradePact | Relation::Truce | Relation::Merge
+        )
     }
 
     /// Open hostility (raids, sabotage, botnets, power cuts) is legal
@@ -105,6 +114,7 @@ impl Relation {
         match self {
             Relation::Ally => 70.0,
             Relation::TradePact => 60.0,
+            Relation::Merge => 85.0,
             Relation::Truce => 40.0,
             Relation::Neutral => 50.0,
             Relation::Rival => 30.0,
@@ -119,16 +129,18 @@ impl Relation {
         match self {
             Relation::Ally => Some(45.0),
             Relation::TradePact => Some(35.0),
+            Relation::Merge => Some(70.0),
             Relation::Truce => Some(30.0),
             Relation::Neutral => Some(10.0),
             _ => None,
         }
     }
 
-    pub const ALL: [Relation; 7] = [
+    pub const ALL: [Relation; 8] = [
         Relation::Neutral,
         Relation::Ally,
         Relation::TradePact,
+        Relation::Merge,
         Relation::Truce,
         Relation::Rival,
         Relation::War,

@@ -89,7 +89,8 @@ import {
 import { rememberTool } from './ui/toolbar/recent-tools'
 import { useWorldStore } from './state/worldStore'
 import { nearestLivingPerson } from './simulation/nearestPerson'
-import { IS_LOCAL_SERVER } from './shared/config'
+import { IS_LOCAL_SERVER, IS_ROOM_LINK } from './shared/config'
+import { readRoomSession } from './simulation/room'
 import { isDesktopStartupPending } from './shared/desktopStartup'
 import { getDesktop, type SimMode } from './shared/desktop'
 import { pickNewHeadline } from './shared/desktopHeadlines'
@@ -163,7 +164,9 @@ function LiveApp() {
   const desktop = getDesktop()
   const desktopStartupPending = isDesktopStartupPending(!!desktop, window.location.search)
   const isLocalWebWorld = !desktop && worldSourceRef.current === 'wasm'
-  const [networkPanelOpen, setNetworkPanelOpen] = useState(false)
+  // Opening a friend link before joining: show the room panel at once so
+  // the player can join (or type the password) before a world is sent.
+  const [networkPanelOpen, setNetworkPanelOpen] = useState(() => IS_ROOM_LINK && !readRoomSession())
   const [desktopMode, setDesktopMode] = useState<SimMode | null>(desktop ? null : 'local')
   const [desktopPauseWhenHidden, setDesktopPauseWhenHidden] = useState(true)
   const [desktopRendererPaused, setDesktopRendererPaused] = useState(false)
@@ -262,7 +265,11 @@ function LiveApp() {
   const showScenarios = useUIStore((s) => s.showScenarios)
   const closeScenarios = useUIStore((s) => s.closeScenarios)
   const sandboxStatusTimer = useRef<number | null>(null)
-  const sandboxControlsEnabled = sandboxAvailable && (!desktop || desktopMode === 'local')
+  // In a room, only the host keeps the god tools: a member commands their
+  // company from the Network panel, not the sandbox dock.
+  const roomSession = IS_ROOM_LINK ? readRoomSession() : null
+  const roomMember = !!roomSession && !roomSession.host_role
+  const sandboxControlsEnabled = sandboxAvailable && (!desktop || desktopMode === 'local') && !roomMember
 
   const setTemporarySandboxStatus = useCallback((message: string | null, ms = 1800) => {
     if (sandboxStatusTimer.current !== null) window.clearTimeout(sandboxStatusTimer.current)
@@ -849,7 +856,7 @@ function LiveApp() {
     const desk = window.thbDesktop
     if (!desk || !picked.headline) return
     if (document.visibilityState !== 'visible' || desktopWindowInactiveRef.current) {
-      void desk.app.notify({ title: 'The Human Box', body: picked.headline.text })
+      void desk.app.notify({ title: 'The Human Network Box', body: picked.headline.text })
     }
   }, [world?.headlines])
 
@@ -1105,9 +1112,7 @@ function LiveApp() {
           />
         )}
 
-        {world && networkPanelOpen && (
-          <NetworkCommandPanel world={world} onClose={() => setNetworkPanelOpen(false)} />
-        )}
+        {networkPanelOpen && <NetworkCommandPanel world={world} onClose={() => setNetworkPanelOpen(false)} />}
         {world && (
           <ModalRouter
             world={world}

@@ -6,6 +6,7 @@ import { Tooltip } from './Tooltip'
 import { MoreDropdown } from './MoreDropdown'
 import { PhoneMenu } from './PhoneMenu'
 import { ToolSprite } from './ToolSprite'
+import { LogoMark } from '../brand/LogoMark'
 import { getDesktop } from '../../shared/desktop'
 import { canUseFullscreen, toggleElementFullscreen } from '../../shared/fullscreen'
 import { trackEvent } from '../../shared/observability'
@@ -114,8 +115,8 @@ export function AppHeader({
       <MacUpdateControl />
       <div className="header-left">
         <h1>
-          <ToolSprite icon="🌼" size={24} />
-          <span>The Human Box</span>
+          <LogoMark size={20} />
+          <span>The Human Network Box</span>
         </h1>
         <Tooltip tip={tip(t('header.starTitle'), t('header.starBody'))}>
           <a

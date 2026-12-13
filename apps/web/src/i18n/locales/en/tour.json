@@ -1,11 +1,11 @@
 {
   "worldCopy": {
-    "opening": "These tribes need you. Answer their prayers, keep them alive and lift them through the ages, or see what becomes of them without you.",
+    "opening": "You run a network in a living world. Found your company, build power and lines, serve the towns, and climb from signal fires to the quantum mesh - or just watch the tribes and step in when you like. The world plays with or without you.",
     "closing": "Your world saves on this device. Settings has photo mode, export, a fresh world, and this tour again."
   },
   "world": {
     "title": "Your world",
-    "text": "Every tiny figure is a real person with a name, a family and beliefs, living their own life. Drag to pan, scroll to zoom, click anyone to follow them."
+    "text": "Every tiny figure is a real person with a name, a family and beliefs. Towns are your customers. Drag to pan, scroll to zoom, click anyone to follow them."
   },
   "prayer": {
     "title": "When they need you",
@@ -13,11 +13,11 @@
   },
   "powers": {
     "title": "Your powers",
-    "text": "Everything you can do to the world. Pick a tool, then click the map; Esc puts it down. Pause and speed are on the right."
+    "text": "Everything you can do to the world. Pick a tool, then click the map; Esc puts it down. Pause and speed are on the right. Your company's own commands live in the Network panel."
   },
   "history": {
     "title": "Watch history unfold",
-    "text": "Stats, civilization, search and chronicles: eras, religions, wars, and the stories this world writes about itself."
+    "text": "Stats, civilization, search and chronicles: eras, companies, religions, wars, and the stories this world writes about itself."
   },
   "done": {
     "title": "That’s it, have fun"

@@ -718,6 +718,17 @@ pub enum Command {
         x: f32,
         y: f32,
     },
+    /// Back a partner company: pay into its treasury (`fund`) or teach
+    /// its tribe the next discovery (`teach`). Real collaboration, so it
+    /// is refused only against rivals, at war, or under embargo.
+    SupportCompany {
+        company: String,
+        player: String,
+        target_company: String,
+        kind: String,
+        #[serde(default)]
+        amount: Option<u64>,
+    },
     SetWorldMods {
         #[serde(default)]
         mods: Vec<world_mods::WorldMod>,

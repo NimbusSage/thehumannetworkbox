@@ -292,106 +292,127 @@ pub fn encode_frame(
     Some(out)
 }
 
-/// Slice 14: filter one encoded room frame for one player.
-    /// Rooms off, host tokens, and undecodable bytes pass through
-    /// unchanged. For a member token the `seen` and `explored`
-    /// lists inside `network_companies` keep only circles whose
-    /// `company_id` belongs to that player. The wire tag stays:
-    /// raw (0) or gzip (1). Frame metadata is kept as in the
-    /// input. A missing player company gives empty lists. The
-    /// helper only touches those two lists. It does not hide any
-    /// other part of the frame.
-    pub fn filter_frame_for_player(
-        encoded: &[u8],
-        player: &str,
-        is_host: bool,
-        rooms_on: bool,
-    ) -> Vec<u8> {
-        if !rooms_on || is_host || encoded.is_empty() {
-            return encoded.to_vec();
-        }
-        let raw: Vec<u8> = match encoded[0] {
-            0 => encoded[1..].to_vec(),
-            1 => {
-                use flate2::read::GzDecoder;
-                use std::io::Read;
-                let mut decoder = GzDecoder::new(&encoded[1..]);
-                let mut buf = Vec::new();
-                if decoder.read_to_end(&mut buf).is_err() {
-                    return encoded.to_vec();
-                }
-                buf
-            }
-            _ => return encoded.to_vec(),
-        };
-        let mut value: serde_json::Value = match rmp_serde::from_slice(&raw) {
-            Ok(v) => v,
-            Err(_) => return encoded.to_vec(),
-        };
-        let Some(obj) = value.as_object_mut() else { return encoded.to_vec() };
-        let Some(net) = obj.get_mut("network_companies") else { return encoded.to_vec() };
-        let Some(net_obj) = net.as_object_mut() else { return encoded.to_vec() };
-        let mine: Vec<String> = net_obj
-            .get("companies")
-            .and_then(|v| v.as_array())
-            .map(|list| {
-                list.iter()
-                    .filter(|c| c.get("owner").and_then(|v| v.as_str()) == Some(player))
-                    .filter_map(|c| c.get("id").and_then(|v| v.as_str()).map(str::to_string))
-                    .collect()
-            })
-            .unwrap_or_default();
-        for key in ["seen", "explored"] {
-            if let Some(list) = net_obj.get(key).and_then(|v| v.as_array()).cloned() {
-                let kept: Vec<serde_json::Value> = list
-                    .into_iter()
-                    .filter(|c| mine.iter().any(|id| c.get("company_id").and_then(|v| v.as_str()) == Some(id.as_str())))
-                    .collect();
-                net_obj.insert(key.to_string(), serde_json::Value::Array(kept));
-            }
-        }
-        let encoded_again = match rmp_serde::to_vec(&value) {
-            Ok(v) => v,
-            Err(_) => return encoded.to_vec(),
-        };
-        if encoded_again.len() < 2048 {
-            let mut out = Vec::with_capacity(encoded_again.len() + 1);
-            out.push(0u8);
-            out.extend_from_slice(&encoded_again);
-            return out;
-        }
-        use flate2::write::GzEncoder;
-        use std::io::Write;
-        let mut encoder = GzEncoder::new(Vec::with_capacity(encoded_again.len() / 2), flate2::Compression::fast());
-        if encoder.write_all(&encoded_again).is_err() {
-            let mut out = Vec::with_capacity(encoded_again.len() + 1);
-            out.push(0u8);
-            out.extend_from_slice(&encoded_again);
-            return out;
-        }
-        let gz = match encoder.finish() {
-            Ok(v) => v,
-            Err(_) => {
-                let mut out = Vec::with_capacity(encoded_again.len() + 1);
-                out.push(0u8);
-                out.extend_from_slice(&encoded_again);
-                return out;
-            }
-        };
-        if gz.len() + 1 >= encoded_again.len() {
-            let mut out = Vec::with_capacity(encoded_again.len() + 1);
-            out.push(0u8);
-            out.extend_from_slice(&encoded_again);
-            return out;
-        }
-        let mut out = Vec::with_capacity(gz.len() + 1);
-        out.push(1u8);
-        out.extend_from_slice(&gz);
-        out
+/// Filter one encoded room frame for one player.
+/// Rooms off, host tokens, and undecodable bytes pass through
+/// unchanged. For a member token the `seen` and `explored`
+/// lists inside `network_companies` keep only circles whose
+/// `company_id` belongs to that player. The frame is decoded as a
+/// generic MessagePack value (not JSON): real frames carry byte
+/// arrays, which a JSON value cannot hold, and the old JSON
+/// round trip silently returned the full frame for every real
+/// frame. The wire tag stays: raw (0) or gzip (1). Frame
+/// metadata is kept as in the input. A missing player company
+/// gives empty lists. The helper only touches those two lists.
+pub fn filter_frame_for_player(encoded: &[u8], player: &str, is_host: bool, rooms_on: bool) -> Vec<u8> {
+    if !rooms_on || is_host || encoded.is_empty() {
+        return encoded.to_vec();
     }
+    let raw: Vec<u8> = match encoded[0] {
+        0 => encoded[1..].to_vec(),
+        1 => {
+            use flate2::read::GzDecoder;
+            use std::io::Read;
+            let mut decoder = GzDecoder::new(&encoded[1..]);
+            let mut buf = Vec::new();
+            if decoder.read_to_end(&mut buf).is_err() {
+                return encoded.to_vec();
+            }
+            buf
+        }
+        _ => return encoded.to_vec(),
+    };
+    let mut rd = &raw[..];
+    let value = match rmpv::decode::read_value(&mut rd) {
+        Ok(v) => v,
+        Err(_) => return encoded.to_vec(),
+    };
+    let rmpv::Value::Map(mut top) = value else {
+        return encoded.to_vec();
+    };
+    let Some(rmpv::Value::Map(net)) = map_get_mut(&mut top, "network_companies") else {
+        return encoded.to_vec();
+    };
+    let mine: Vec<String> = map_get(net, "companies")
+        .and_then(rmpv::Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(|c| {
+                    let m = c.as_map()?;
+                    let owner = map_get(m, "owner")?.as_str()?;
+                    if owner != player {
+                        return None;
+                    }
+                    map_get(m, "id")?.as_str().map(str::to_string)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    for key in ["seen", "explored"] {
+        let Some(rmpv::Value::Array(list)) = map_get_mut(net, key) else {
+            continue;
+        };
+        list.retain(|c| {
+            c.as_map()
+                .and_then(|m| map_get(m, "company_id"))
+                .and_then(rmpv::Value::as_str)
+                .is_some_and(|id| mine.iter().any(|m| m == id))
+        });
+    }
+    let mut encoded_again = Vec::new();
+    if rmpv::encode::write_value(&mut encoded_again, &rmpv::Value::Map(top)).is_err() {
+        return encoded.to_vec();
+    }
+    if encoded_again.len() < 2048 {
+        let mut out = Vec::with_capacity(encoded_again.len() + 1);
+        out.push(0u8);
+        out.extend_from_slice(&encoded_again);
+        return out;
+    }
+    use flate2::write::GzEncoder;
+    use std::io::Write;
+    let mut encoder = GzEncoder::new(
+        Vec::with_capacity(encoded_again.len() / 2),
+        flate2::Compression::fast(),
+    );
+    if encoder.write_all(&encoded_again).is_err() {
+        let mut out = Vec::with_capacity(encoded_again.len() + 1);
+        out.push(0u8);
+        out.extend_from_slice(&encoded_again);
+        return out;
+    }
+    let gz = match encoder.finish() {
+        Ok(v) => v,
+        Err(_) => {
+            let mut out = Vec::with_capacity(encoded_again.len() + 1);
+            out.push(0u8);
+            out.extend_from_slice(&encoded_again);
+            return out;
+        }
+    };
+    if gz.len() + 1 >= encoded_again.len() {
+        let mut out = Vec::with_capacity(encoded_again.len() + 1);
+        out.push(0u8);
+        out.extend_from_slice(&encoded_again);
+        return out;
+    }
+    let mut out = Vec::with_capacity(gz.len() + 1);
+    out.push(1u8);
+    out.extend_from_slice(&gz);
+    out
+}
 
-    #[cfg(test)]
-    mod tests {
+fn map_get<'a>(map: &'a [(rmpv::Value, rmpv::Value)], key: &str) -> Option<&'a rmpv::Value> {
+    map.iter().find(|(k, _)| k.as_str() == Some(key)).map(|(_, v)| v)
+}
+
+fn map_get_mut<'a>(map: &'a mut Vec<(rmpv::Value, rmpv::Value)>, key: &str) -> Option<&'a mut rmpv::Value> {
+    map.iter_mut()
+        .find(|(k, _)| k.as_str() == Some(key))
+        .map(|(_, v)| v)
+}
+
+#[cfg(test)]
+mod tests {
     use super::*;
 
     fn decode_for_test(encoded: &[u8]) -> serde_json::Value {
@@ -457,6 +478,72 @@ pub fn encode_frame(
         assert_eq!(decoded["frame_kind"], "full");
     }
 
+    /// The regression that made the room filter a no-op: a real frame
+    /// carries byte arrays, so a decode through serde_json::Value fails
+    /// and the old code returned the frame unchanged. This frame has a
+    /// binary field and must still be filtered.
+    #[test]
+    fn filter_works_on_a_frame_with_byte_arrays() {
+        use rmpv::Value;
+        let company = |id: &str, owner: &str| {
+            Value::Map(vec![
+                (Value::from("id"), Value::from(id)),
+                (Value::from("owner"), Value::from(owner)),
+            ])
+        };
+        let circle = |company: &str, x: u64| {
+            Value::Map(vec![
+                (Value::from("company_id"), Value::from(company)),
+                (Value::from("x"), Value::from(x)),
+            ])
+        };
+        let payload = Value::Map(vec![
+            (Value::from("tick"), Value::from(1200)),
+            (
+                Value::from("grid"),
+                Value::Map(vec![(Value::from("tiles"), Value::Binary(vec![1, 2, 3, 4]))]),
+            ),
+            (
+                Value::from("network_companies"),
+                Value::Map(vec![
+                    (
+                        Value::from("companies"),
+                        Value::Array(vec![company("c1", "p1"), company("c2", "p2")]),
+                    ),
+                    (
+                        Value::from("seen"),
+                        Value::Array(vec![circle("c1", 1), circle("c2", 2)]),
+                    ),
+                    (Value::from("explored"), Value::Array(vec![circle("c1", 3)])),
+                ]),
+            ),
+        ]);
+        let mut raw = Vec::new();
+        rmpv::encode::write_value(&mut raw, &payload).unwrap();
+        let mut frame = vec![0u8];
+        frame.extend_from_slice(&raw);
+
+        let out = filter_frame_for_player(&frame, "p2", false, true);
+        let decoded = rmpv::decode::read_value(&mut &out[1..]).expect("filtered frame decodes");
+        let rmpv::Value::Map(top) = decoded else {
+            panic!("frame map")
+        };
+        let Some(rmpv::Value::Map(net)) = map_get(&top, "network_companies") else {
+            panic!("network_companies")
+        };
+        let seen = map_get(net, "seen").and_then(rmpv::Value::as_array).unwrap();
+        let explored = map_get(net, "explored").and_then(rmpv::Value::as_array).unwrap();
+        assert_eq!(seen.len(), 1, "only p2's circle survives");
+        assert_eq!(explored.len(), 0, "p2 has no remembered ground here");
+        let grid = map_get(&top, "grid").unwrap();
+        assert!(
+            grid.as_map().unwrap().iter().any(|(k, v)| {
+                k.as_str() == Some("tiles") && matches!(v, rmpv::Value::Binary(b) if b == &[1, 2, 3, 4])
+            }),
+            "binary fields are preserved"
+        );
+    }
+
     #[test]
     fn filter_passes_through_for_host_and_rooms_off_and_unknown_player_gets_empty() {
         let frame = net_frame();
@@ -465,7 +552,10 @@ pub fn encode_frame(
         let out = filter_frame_for_player(&frame, "nobody", false, true);
         let decoded = decode_for_test(&out);
         assert_eq!(decoded["network_companies"]["seen"].as_array().unwrap().len(), 0);
-        assert_eq!(decoded["network_companies"]["explored"].as_array().unwrap().len(), 0);
+        assert_eq!(
+            decoded["network_companies"]["explored"].as_array().unwrap().len(),
+            0
+        );
     }
 
     #[test]

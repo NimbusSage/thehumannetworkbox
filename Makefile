@@ -19,7 +19,7 @@ CARGO_RELEASE := cargo
         ci-status ci-watch ci-log redeploy worlds-list tag-list release-latest
 
 help: ## Show this help (default)
-	@printf "\nThe Human Box — make targets\n\n"
+	@printf "\nThe Human Network Box — make targets\n\n"
 	@grep -hE '^[a-zA-Z][a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
 		| sort \
 		| awk 'BEGIN {FS=":.*?## "} {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}'

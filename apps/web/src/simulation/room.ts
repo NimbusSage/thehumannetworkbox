@@ -99,7 +99,14 @@ export function roomHeaders(extra: Record<string, string> = {}): Record<string, 
 }
 
 function roomBase(host: string): string {
-  const isLocal = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
+  // Plain http for a machine on your own network or a private overlay
+  // (LAN ranges, Tailscale's 100.64/10, mDNS names); https for a public
+  // host name, which is what a real deployment would use.
+  const name = host.slice(0, host.lastIndexOf(':'))
+  const isLocal =
+    /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(name) ||
+    /(^|\.)(local|lan)$/i.test(name) ||
+    name.toLowerCase().endsWith('.home.arpa')
   const scheme = isLocal ? 'http' : 'https'
   return `${scheme}://${host}`
 }
@@ -178,6 +185,11 @@ export async function joinRoom(
 }
 
 export function buildRoomLink(code: string, host: string): string {
-  const here = typeof window === 'undefined' ? '' : window.location.href.split('?')[0] ?? ''
-  return `${here}?room=${encodeURIComponent(code.trim().toUpperCase())}&host=${encodeURIComponent(host)}`
+  // The page part of the link is only shareable when the host plays in a
+  // real web page. Inside the desktop app (file:// or app://) the page
+  // address means nothing to a friend, so the link is the room query
+  // alone, to append to whatever web app the friends use.
+  const here = typeof window === 'undefined' ? '' : (window.location.href.split('?')[0] ?? '')
+  const base = /^https?:/i.test(here) ? here : ''
+  return `${base}?room=${encodeURIComponent(code.trim().toUpperCase())}&host=${encodeURIComponent(host)}`
 }

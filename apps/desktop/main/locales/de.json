@@ -11,13 +11,13 @@
     "help": "Hilfe",
     "openGitHub": "GitHub öffnen",
     "openWebsite": "thehumanbox.com öffnen",
-    "about": "Über The Human Box",
+    "about": "Über The Human Network Box",
     "services": "Dienste",
-    "hide": "The Human Box ausblenden",
+    "hide": "The Human Network Box ausblenden",
     "hideOthers": "Andere ausblenden",
     "showAll": "Alle einblenden",
     "quit": "Beenden",
-    "quitApp": "The Human Box beenden",
+    "quitApp": "The Human Network Box beenden",
     "close": "Fenster schließen",
     "resetZoom": "Originalgröße",
     "zoomIn": "Vergrößern",
@@ -42,13 +42,13 @@
     "about": "v{version}\nEine dauerhafte Simulation künstlichen Lebens.\nthehumanbox.com"
   },
   "dialog": {
-    "chooseSaveFolder": "Ordner wählen, in dem The Human Box die Welten speichert",
-    "worldSaveFilter": "Weltspeicherstand von The Human Box",
+    "chooseSaveFolder": "Ordner wählen, in dem The Human Network Box die Welten speichert",
+    "worldSaveFilter": "Weltspeicherstand von The Human Network Box",
     "exportSave": "Wiederherstellbaren Weltspeicherstand exportieren",
     "exportBeforeReset": "Aktuelle Welt vor dem Zurücksetzen exportieren",
     "resetWorld": "Neue lokale Welt starten?",
     "resetDetail": "Deine aktuelle Welt bleibt auf diesem Computer archiviert. Wenn du vorher einen separaten Speicherstand exportierst, erhältst du eine zusätzliche tragbare Sicherung.",
-    "openWindowFailed": "The Human Box konnte sein Fenster nicht öffnen"
+    "openWindowFailed": "The Human Network Box konnte sein Fenster nicht öffnen"
   },
   "buttons": {
     "ok": "OK",
@@ -71,12 +71,12 @@
     "exitCode": "Code {code}"
   },
   "startFailed": {
-    "title": "The Human Box konnte nicht gestartet werden",
-    "simHeading": "The Human Box konnte die lokale Simulation nicht starten",
+    "title": "The Human Network Box konnte nicht gestartet werden",
+    "simHeading": "The Human Network Box konnte die lokale Simulation nicht starten",
     "simHint": "Details stehen in den Protokollen. Prüfe sie und starte die lokale Simulation dann über die Einstellungen neu.",
-    "settingsHeading": "The Human Box konnte seine Einstellungen nicht lesen",
+    "settingsHeading": "The Human Network Box konnte seine Einstellungen nicht lesen",
     "settingsHint": "Repariere oder entferne die oben genannte Datei und starte die App neu. Deine vorhandenen Welten bleiben unverändert.",
-    "pageTitle": "The Human Box — Startfehler",
+    "pageTitle": "The Human Network Box — Startfehler",
     "devtools": "Für mehr Details die Entwicklertools mit {mac} (macOS) bzw. {win} (Windows/Linux) öffnen.",
     "rendererFailed": "Die Oberfläche konnte nicht geladen werden."
   },

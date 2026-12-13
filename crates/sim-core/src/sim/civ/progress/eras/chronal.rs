@@ -1,7 +1,7 @@
 use super::EraSpec;
 
 pub const SPEC: EraSpec = EraSpec {
-    name: "chronal",
+    name: "chronal-relay",
     discoveries: &["time_loom", "causal_weaving", "paradox_engine"],
     pop_threshold: 1260,
 };

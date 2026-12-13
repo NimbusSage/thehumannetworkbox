@@ -940,6 +940,12 @@ export interface WorldState {
       audits_done?: number
       spectrum_fees?: number
       order?: string
+      contract?: string
+      contract_label?: string
+      contract_progress?: number
+      contract_target?: number
+      contract_reward?: number
+      contracts_done?: number
       strength?: string
       weakness?: string
     }[]

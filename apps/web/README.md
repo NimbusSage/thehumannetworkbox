@@ -1,6 +1,6 @@
-# The Human Box — Client
+# The Human Network Box — Client
 
-React/Vite frontend for [The Human Box](https://thehumanbox.com). Web
+React/Vite frontend for [The Human Network Box](https://thehumanbox.com). Web
 players get a private WebAssembly simulation that runs and saves in the
 browser. The standalone site does not connect to a simulation API.
 

@@ -151,6 +151,15 @@ pub(super) fn rooms_enabled() -> bool {
         .unwrap_or(false)
 }
 
+/// Whether a room may be made without a password. The host decides with
+/// `THB_OPEN_ROOMS` (default off: rooms need a password until the host
+/// turns open rooms on).
+pub(super) fn open_rooms() -> bool {
+    std::env::var("THB_OPEN_ROOMS")
+        .map(|value| parse_env_switch(&value, false))
+        .unwrap_or(false)
+}
+
 /// The desktop app owns the sim as a child process and can restart it, so a
 /// dead tick loop should end the process there. Hosted servers keep running
 /// (and keep serving /health, which flips to 503) exactly as before.

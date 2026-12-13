@@ -37,6 +37,14 @@ pub(super) const TOKEN_HEADER: &str = "x-room-token";
 const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const CODE_LEN: usize = 6;
 const TOKEN_BYTES: usize = 24;
+/// Rooms are ephemeral: after this long with no join or command they
+/// are dropped, with their tokens. A long-lived public host stays small.
+const ROOM_TTL_MS: u64 = 12 * 60 * 60 * 1000;
+/// Hard cap so a flood of room creation cannot grow memory forever.
+/// The oldest room is dropped when the cap is reached.
+const MAX_ROOMS: usize = 64;
+/// One room cannot mint unlimited players/tokens either.
+const MAX_PLAYERS_PER_ROOM: u32 = 16;
 /// After this many wrong-password joins a room closes to new joins.
 /// The host can still create a fresh room.
 const MAX_FAILED_JOINS: u32 = 10;
@@ -51,15 +59,18 @@ const MEMBER_CMDS: &[&str] = &[
     "set_relation",
     "decline_relation",
     "hostile_act",
+    "support_company",
 ];
 /// Commands only the room host (the room creator) may send.
 const HOST_CMDS: &[&str] = &["admin_on", "admin_off", "add_ai_company"];
 
 struct RoomRec {
-    pass_salt: String,
+    /// Argon2 PHC string (salt and parameters are inside it).
     pass_hash: Option<String>,
     failed_joins: u32,
     next_player: u32,
+    /// Last join/command activity, for expiry.
+    last_used_ms: u64,
 }
 
 struct TokenRec {
@@ -80,9 +91,7 @@ static STORE: std::sync::LazyLock<StdMutex<Store>> =
 static FALLBACK_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn lock_store() -> std::sync::MutexGuard<'static, Store> {
-    STORE
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+    STORE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 // ---------------------------------------------------------------------------
@@ -92,20 +101,17 @@ fn lock_store() -> std::sync::MutexGuard<'static, Store> {
 /// SHA-256 of `data`, lowercase hex. Standard padding and rounds.
 pub(super) fn sha256_hex(data: &[u8]) -> String {
     const K: [u32; 64] = [
-        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
-        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
-        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
-        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
-        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
-        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
-        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
-        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
-        0xc67178f2,
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
     ];
     let mut h: [u32; 8] = [
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
-        0x5be0cd19,
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
     ];
     let bit_len = (data.len() as u64).wrapping_mul(8);
     let mut msg = data.to_vec();
@@ -118,20 +124,12 @@ pub(super) fn sha256_hex(data: &[u8]) -> String {
     for chunk in msg.chunks_exact(64) {
         let mut w = [0u32; 64];
         for i in 0..16 {
-            w[i] = u32::from_be_bytes([
-                chunk[i * 4],
-                chunk[i * 4 + 1],
-                chunk[i * 4 + 2],
-                chunk[i * 4 + 3],
-            ]);
+            w[i] = u32::from_be_bytes([chunk[i * 4], chunk[i * 4 + 1], chunk[i * 4 + 2], chunk[i * 4 + 3]]);
         }
         for i in 16..64 {
             let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
             let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
-            w[i] = w[i - 16]
-                .wrapping_add(s0)
-                .wrapping_add(w[i - 7])
-                .wrapping_add(s1);
+            w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
         }
         let (mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh) =
             (h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]);
@@ -234,8 +232,48 @@ fn new_token() -> String {
     hex_lower(&rand_bytes(TOKEN_BYTES))
 }
 
-fn hash_for(room_salt: &str, password: &str) -> String {
-    sha256_hex(format!("{room_salt}:{password}").as_bytes())
+fn hash_for(_room_salt: &str, password: &str) -> String {
+    // Real password hashing (Argon2id), not one fast SHA-256. The salt
+    // is fresh per password and lives inside the returned PHC string.
+    use argon2::password_hash::PasswordHasher;
+    use argon2::Argon2;
+    let salt = rand_bytes(16);
+    match Argon2::default().hash_password_with_salt(password.as_bytes(), &salt) {
+        Ok(hash) => hash.to_string(),
+        // Fall back to the old one-way hash only if the KDF itself fails.
+        Err(_) => sha256_hex(format!("{_room_salt}:{password}").as_bytes()),
+    }
+}
+
+fn password_matches(given: &str, stored: &str) -> bool {
+    use argon2::password_hash::PasswordVerifier;
+    use argon2::Argon2;
+    Argon2::default()
+        .verify_password(given.as_bytes(), stored)
+        .is_ok()
+}
+
+/// Drop rooms past their TTL, and their tokens with them. Called under
+/// the store lock on create and join, so the maps stay bounded.
+fn prune(store: &mut Store, now_ms: u64) {
+    store
+        .rooms
+        .retain(|_, room| now_ms.saturating_sub(room.last_used_ms) < ROOM_TTL_MS);
+    let rooms = &store.rooms;
+    store.tokens.retain(|_, token| rooms.contains_key(&token.room));
+    // Hard bound: drop the oldest room, with its tokens.
+    while store.rooms.len() >= MAX_ROOMS {
+        let Some(oldest) = store
+            .rooms
+            .iter()
+            .min_by_key(|(_, room)| room.last_used_ms)
+            .map(|(code, _)| code.clone())
+        else {
+            break;
+        };
+        store.rooms.remove(&oldest);
+        store.tokens.retain(|_, token| token.room != oldest);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -246,6 +284,7 @@ fn hash_for(room_salt: &str, password: &str) -> String {
 pub(super) enum JoinError {
     NoRoom,
     Closed,
+    Full,
     PasswordNeeded,
     WrongPassword,
 }
@@ -253,23 +292,24 @@ pub(super) enum JoinError {
 /// Create a room. Returns (room code, host player id, host token).
 /// The host player id is always "p1" for the first room member.
 pub(super) fn create_room(password: Option<&str>) -> (String, String, String) {
+    let now = crate::transport::now_ms();
     let mut store = lock_store();
+    prune(&mut store, now);
     let mut code = new_code();
     while store.rooms.contains_key(&code) {
         code = new_code();
     }
-    let salt = hex_lower(&rand_bytes(8));
     let pass_hash = password
         .map(str::trim)
         .filter(|p| !p.is_empty())
-        .map(|p| hash_for(&salt, p));
+        .map(|p| hash_for("", p));
     store.rooms.insert(
         code.clone(),
         RoomRec {
-            pass_salt: salt,
             pass_hash,
             failed_joins: 0,
             next_player: 2,
+            last_used_ms: now,
         },
     );
     let token = new_token();
@@ -288,19 +328,24 @@ pub(super) fn create_room(password: Option<&str>) -> (String, String, String) {
 /// Join a room. Returns (player id, token) on success.
 pub(super) fn join_room(code: &str, password: Option<&str>) -> Result<(String, String), JoinError> {
     let code = code.trim().to_ascii_uppercase();
+    let now = crate::transport::now_ms();
     let mut store = lock_store();
+    prune(&mut store, now);
     let Some(room) = store.rooms.get_mut(&code) else {
         return Err(JoinError::NoRoom);
     };
+    room.last_used_ms = now;
     if room.failed_joins >= MAX_FAILED_JOINS {
         return Err(JoinError::Closed);
+    }
+    if room.next_player > MAX_PLAYERS_PER_ROOM {
+        return Err(JoinError::Full);
     }
     if let Some(expected) = &room.pass_hash {
         let Some(given) = password.map(str::trim).filter(|p| !p.is_empty()) else {
             return Err(JoinError::PasswordNeeded);
         };
-        let got = hash_for(&room.pass_salt, given);
-        if !crate::sandbox_guard::constant_time_eq(got.as_bytes(), expected.as_bytes()) {
+        if !password_matches(given, expected) {
             room.failed_joins += 1;
             return Err(JoinError::WrongPassword);
         }
@@ -323,7 +368,12 @@ pub(super) fn join_room(code: &str, password: Option<&str>) -> Result<(String, S
 pub(super) fn lookup_token(token: &str) -> Option<(String, bool)> {
     let key = sha256_hex(token.trim().as_bytes());
     let store = lock_store();
-    store.tokens.get(&key).map(|t| (t.player.clone(), t.host))
+    let t = store.tokens.get(&key)?;
+    // A token dies with its room.
+    if !store.rooms.contains_key(&t.room) {
+        return None;
+    }
+    Some((t.player.clone(), t.host))
 }
 
 // ---------------------------------------------------------------------------
@@ -379,10 +429,7 @@ pub(super) fn rewrite_command(
                 out_steps.push(v);
             }
         }
-        obj.insert(
-            "steps".to_string(),
-            serde_json::Value::Array(out_steps),
-        );
+        obj.insert("steps".to_string(), serde_json::Value::Array(out_steps));
         return Ok(value.to_string());
     }
     let is_member = MEMBER_CMDS.contains(&cmd.as_str());
@@ -398,15 +445,9 @@ pub(super) fn rewrite_command(
             return Err(RewriteError::HostOnly);
         }
         if is_member {
-            obj.insert(
-                "player".to_string(),
-                serde_json::Value::String(player),
-            );
+            obj.insert("player".to_string(), serde_json::Value::String(player));
         } else if cmd == "admin_on" || cmd == "admin_off" {
-            obj.insert(
-                "actor".to_string(),
-                serde_json::Value::String(player),
-            );
+            obj.insert("actor".to_string(), serde_json::Value::String(player));
         }
         return Ok(value.to_string());
     }
@@ -442,7 +483,17 @@ pub(super) struct JoinRequest {
 }
 
 pub(super) async fn create_handler(Json(req): Json<RoomRequest>) -> impl IntoResponse {
-    let (code, player, token) = create_room(req.password.as_deref());
+    let password = req.password.as_deref().map(str::trim).filter(|p| !p.is_empty());
+    if password.is_none() && !crate::config::open_rooms() {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({
+                "ok": false,
+                "error": "this host only allows rooms with a password (THB_OPEN_ROOMS=0)"
+            })),
+        );
+    }
+    let (code, player, token) = create_room(password);
     (
         StatusCode::OK,
         Json(serde_json::json!({
@@ -476,6 +527,11 @@ pub(super) async fn join_handler(Json(req): Json<JoinRequest>) -> impl IntoRespo
         Err(JoinError::Closed) => (
             StatusCode::FORBIDDEN,
             Json(serde_json::json!({"ok": false, "error": "room closed after too many wrong passwords"})),
+        )
+            .into_response(),
+        Err(JoinError::Full) => (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({"ok": false, "error": "room is full"})),
         )
             .into_response(),
         Err(JoinError::PasswordNeeded) => (
@@ -527,22 +583,13 @@ mod tests {
     #[test]
     fn password_gate_and_lockout() {
         let (code, _, _) = create_room(Some("silly-sausage"));
-        assert_eq!(
-            join_room(&code, None),
-            Err(JoinError::PasswordNeeded)
-        );
-        assert_eq!(
-            join_room(&code, Some("wrong")),
-            Err(JoinError::WrongPassword)
-        );
+        assert_eq!(join_room(&code, None), Err(JoinError::PasswordNeeded));
+        assert_eq!(join_room(&code, Some("wrong")), Err(JoinError::WrongPassword));
         let (_p, _t) = join_room(&code, Some("silly-sausage")).expect("right password joins");
         // Lockout after MAX_FAILED_JOINS wrong tries on a fresh room.
         let (code2, _, _) = create_room(Some("pw"));
         for _ in 0..MAX_FAILED_JOINS {
-            assert_eq!(
-                join_room(&code2, Some("nope")),
-                Err(JoinError::WrongPassword)
-            );
+            assert_eq!(join_room(&code2, Some("nope")), Err(JoinError::WrongPassword));
         }
         assert_eq!(
             join_room(&code2, Some("pw")),
@@ -556,10 +603,7 @@ mod tests {
         let (_code, _host, host_token) = create_room(None);
         let forged = r#"{"cmd":"found_company","x":10,"y":10,"kind":"isp","name":"Evil","player":"local"}"#;
         // Rooms off: untouched (legacy local flow).
-        assert_eq!(
-            rewrite_command(forged, None, false).unwrap(),
-            forged.to_string()
-        );
+        assert_eq!(rewrite_command(forged, None, false).unwrap(), forged.to_string());
         // Rooms on, no token: refused.
         assert_eq!(
             rewrite_command(forged, None, true),
@@ -600,12 +644,7 @@ mod tests {
             Err(RewriteError::HostOnly)
         );
         // Host can: actor forced to the host player id, body otherwise kept.
-        let out = rewrite_command(
-            r#"{"cmd":"admin_on","actor":"forged"}"#,
-            Some(&host_token),
-            true,
-        )
-        .unwrap();
+        let out = rewrite_command(r#"{"cmd":"admin_on","actor":"forged"}"#, Some(&host_token), true).unwrap();
         let v: serde_json::Value = serde_json::from_str(&out).unwrap();
         assert_eq!(v["actor"], "p1");
         let host_nuke = rewrite_command(r#"{"cmd":"nuke","x":1,"y":2}"#, Some(&host_token), true)

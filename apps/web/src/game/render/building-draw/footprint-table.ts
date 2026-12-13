@@ -162,6 +162,7 @@ export const FOOTPRINTS: Record<string, [number, number]> = {
   SatelliteDish: [1, 1],
   GpsGroundStation: [2, 2],
   SatelliteUplink: [2, 2],
+  SubseaCable: [1, 1],
   OrbitalRelay: [3, 3],
   DeepSpaceRelay: [3, 3],
   WindTurbine: [2, 2],

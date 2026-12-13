@@ -62,7 +62,7 @@ describe('the share words', () => {
     const blurb = shareBlurb(
       world({ headlines: [{ tick: 24_000, text: '🔥 A meteor stunned the people.' }] }),
     )
-    expect(blurb).toContain('The Human Box')
+    expect(blurb).toContain('The Human Network Box')
     expect(blurb).toContain('A meteor stunned the people.')
   })
 })

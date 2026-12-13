@@ -145,8 +145,8 @@ describe('world dock buttons', { timeout: 20_000 }, () => {
     render()
     expect(chip('people')?.getAttribute('aria-pressed')).toBe('true')
     expect(tile('wolf')).toBeNull()
-    click(chip('animals'))
-    expect(chip('animals')?.getAttribute('aria-pressed')).toBe('true')
+    click(chip('wildlife'))
+    expect(chip('wildlife')?.getAttribute('aria-pressed')).toBe('true')
     expect(chip('people')?.getAttribute('aria-pressed')).toBe('false')
     expect(tile('wolf')).not.toBeNull()
     expect(tile('person')).toBeNull()
@@ -154,11 +154,11 @@ describe('world dock buttons', { timeout: 20_000 }, () => {
 
   it('remembers the last group of each category, across categories and reloads', () => {
     render()
-    click(chip('animals'))
+    click(chip('wildlife'))
     click(tab('nature'))
     click(chip('sky'))
     click(tab('life'))
-    expect(chip('animals')?.getAttribute('aria-pressed')).toBe('true')
+    expect(chip('wildlife')?.getAttribute('aria-pressed')).toBe('true')
     click(tab('nature'))
     expect(chip('sky')?.getAttribute('aria-pressed')).toBe('true')
     act(() => root.unmount())
@@ -167,7 +167,7 @@ describe('world dock buttons', { timeout: 20_000 }, () => {
     expect(tab('nature')?.getAttribute('aria-pressed')).toBe('true')
     expect(chip('sky')?.getAttribute('aria-pressed')).toBe('true')
     click(tab('life'))
-    expect(chip('animals')?.getAttribute('aria-pressed')).toBe('true')
+    expect(chip('wildlife')?.getAttribute('aria-pressed')).toBe('true')
   })
 
   it('falls back to the first group when the remembered one is gone', () => {
@@ -185,7 +185,7 @@ describe('world dock buttons', { timeout: 20_000 }, () => {
 
   it('gives the hotkeys to the first ten tools on the row', () => {
     const props = render()
-    click(chip('animals'))
+    click(chip('wildlife'))
     const animals = groupsFor('life').find((g) => g.id === 'animals')!.tools
     expect(tile(animals[0].label)?.getAttribute('aria-keyshortcuts')).toBe('Q')
     key('e')

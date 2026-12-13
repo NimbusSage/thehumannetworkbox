@@ -135,6 +135,7 @@ registry! {
     "decline_relation" => DeclineRelation { company, player, other } => cmd_decline_relation(company, player, other);
     "hostile_act" => HostileAct { company, player, kind, target_company, building_id, x, y } => cmd_hostile_act(company, player, kind, target_company, building_id, x, y);
     "add_ai_company" => AddAiCompany { x, y, kind, name } => cmd_add_ai_company(x, y, kind, name);
+    "support_company" => SupportCompany { company, player, target_company, kind, amount } => cmd_support_company(company, player, target_company, kind, amount);
     "outbreak" => Outbreak { count, x, y, radius } => cmd_outbreak_any(count, x, y, radius);
 }
 

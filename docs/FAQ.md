@@ -5,7 +5,7 @@ Short answers to questions people ask about the world, checked against the simul
 
 ## The language
 
-### What is a "word" in The Human Box?
+### What is a "word" in The Human Network Box?
 
 Every person carries a vocabulary: one made-up word, a syllable or two, for each of **417 concepts**
 (`CONCEPTS` in `crates/sim-core/src/organism/vocabulary.rs`). The concepts cover:

@@ -32,11 +32,16 @@ impl Simulation {
         let (x, y) = (clamp_cmd_coord(x), clamp_cmd_coord(y));
         let (w, h) = kind.footprint();
         let (w, h) = (i32::from(w), i32::from(h));
+        // An undersea cable landing may lie on water (that is the point);
+        // everything else needs dry land. Rock and void are never usable.
+        let can_float = matches!(kind, BuildingKind::SubseaCable);
         for dx in 0..w {
             for dy in 0..h {
                 let (tx, ty) = (x + dx, y + dy);
+                let tile = self.grid.get(tx, ty);
                 if !WorldGrid::in_bounds(tx, ty)
-                    || matches!(self.grid.get(tx, ty), Tile::Water | Tile::Rock | Tile::Void)
+                    || matches!(tile, Tile::Rock | Tile::Void)
+                    || (!can_float && matches!(tile, Tile::Water))
                 {
                     return false;
                 }

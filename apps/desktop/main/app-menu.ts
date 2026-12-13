@@ -43,7 +43,7 @@ export function appMenuTemplate(options: AppMenuOptions): MenuItemConstructorOpt
     ...(isMac
       ? [
           {
-            label: "The Human Box",
+            label: "The Human Network Box",
             submenu: [
               { role: "about" as const, label: label("menu.about") },
               { type: "separator" as const },

@@ -11,13 +11,13 @@
     "help": "Help",
     "openGitHub": "Open GitHub",
     "openWebsite": "Open thehumanbox.com",
-    "about": "About The Human Box",
+    "about": "About The Human Network Box",
     "services": "Services",
-    "hide": "Hide The Human Box",
+    "hide": "Hide The Human Network Box",
     "hideOthers": "Hide Others",
     "showAll": "Show All",
     "quit": "Exit",
-    "quitApp": "Quit The Human Box",
+    "quitApp": "Quit The Human Network Box",
     "close": "Close Window",
     "resetZoom": "Actual Size",
     "zoomIn": "Zoom In",
@@ -42,13 +42,13 @@
     "about": "v{version}\nA persistent artificial-life simulation.\nthehumanbox.com"
   },
   "dialog": {
-    "chooseSaveFolder": "Choose where The Human Box stores worlds",
-    "worldSaveFilter": "The Human Box world save",
+    "chooseSaveFolder": "Choose where The Human Network Box stores worlds",
+    "worldSaveFilter": "The Human Network Box world save",
     "exportSave": "Export a restorable world save",
     "exportBeforeReset": "Export current world before reset",
     "resetWorld": "Start a new local world?",
     "resetDetail": "Your current world will remain archived on this computer. Exporting a separate save first gives you an additional portable backup.",
-    "openWindowFailed": "The Human Box couldn't open its window"
+    "openWindowFailed": "The Human Network Box couldn't open its window"
   },
   "buttons": {
     "ok": "OK",
@@ -71,12 +71,12 @@
     "exitCode": "code {code}"
   },
   "startFailed": {
-    "title": "The Human Box couldn't start",
-    "simHeading": "The Human Box couldn't start the local simulation",
+    "title": "The Human Network Box couldn't start",
+    "simHeading": "The Human Network Box couldn't start the local simulation",
     "simHint": "Check the logs for details, then restart the local simulation from Settings.",
-    "settingsHeading": "The Human Box couldn't read its settings",
+    "settingsHeading": "The Human Network Box couldn't read its settings",
     "settingsHint": "Repair or remove the file named above, then relaunch. Your existing worlds are untouched.",
-    "pageTitle": "The Human Box — startup error",
+    "pageTitle": "The Human Network Box — startup error",
     "devtools": "Open DevTools with {mac} (macOS) or {win} (Win/Linux) for more.",
     "rendererFailed": "Renderer failed to load."
   },

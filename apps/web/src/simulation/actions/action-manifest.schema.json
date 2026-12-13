@@ -1,5 +1,5 @@
 {
-  "title": "The Human Box action manifest",
+  "title": "The Human Network Box action manifest",
   "description": "Player actions as data: where each sits in the dock, how it is aimed, and the simulation command it sends. The built-in dock is one such manifest; a mod is another.",
   "type": "object",
   "required": ["version", "groups", "actions"],

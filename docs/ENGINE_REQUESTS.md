@@ -1,4 +1,4 @@
-# What The Human Box needs from xipjs
+# What The Human Network Box needs from xipjs
 
 > The engine was called cubeforge up to 0.14.0 and is published as `xipjs` from 0.15.0 (same code, same API). Version numbers below that mention cubeforge are the old name.
 
@@ -168,7 +168,7 @@ growth needs no copy.
 - Picking: `pickNearest(x, y, radius)` and a per-sprite hit rect (the app keeps a hidden layer of footprint
   rectangles just so `pick` hits a building's footprint rather than its padded cell).
 
-## What The Human Box takes from 0.12 and 0.13
+## What The Human Network Box takes from 0.12 and 0.13
 
 | Feature | Adopted | Why |
 |---|---|---|

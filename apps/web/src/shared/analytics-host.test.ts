@@ -43,7 +43,7 @@ describe('isAutomationSandbox', () => {
     expect(
       isAutomationSandbox({
         desktop: true,
-        pathname: '/Applications/The Human Box.app/Contents/Resources/app.asar/dist/renderer/index.html',
+        pathname: '/Applications/The Human Network Box.app/Contents/Resources/app.asar/dist/renderer/index.html',
       }),
     ).toBe(false)
     expect(isAutomationSandbox({ desktop: false, pathname: sandbox })).toBe(false)

@@ -64,7 +64,7 @@ pub fn tick_civ(sim: &mut Simulation, spatial: Option<&SpatialIndex>) {
         sim.history.record_wealth_gap(tick, gap);
     }
 
-    if tick > 0 && crate::sim::beat::falls(tick, crate::sim::network::NETWORK_TICK_EVERY) {
+    if tick > 0 && crate::sim::beat::falls(tick, crate::sim::network::network_tick_every()) {
         sim.tick_network();
     }
     if crate::sim::beat::falls(tick, 60) {

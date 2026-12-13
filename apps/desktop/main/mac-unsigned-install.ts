@@ -25,7 +25,7 @@ export function hasDeveloperIdSignature(appBundle: string): boolean {
   return signedCache
 }
 
-/** `/Applications/The Human Box.app` from the running executable path. */
+/** `/Applications/The Human Network Box.app` from the running executable path. */
 export function appBundleFromExe(exePath: string): string | null {
   const macos = dirname(exePath)
   const contents = dirname(macos)

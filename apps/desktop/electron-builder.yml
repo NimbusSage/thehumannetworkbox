@@ -1,6 +1,6 @@
 appId: com.thehumanbox.desktop
-productName: The Human Box
-copyright: Copyright © 2026 The Human Box
+productName: The Human Network Box
+copyright: Copyright © 2026 The Human Network Box
 
 directories:
   output: out
@@ -70,9 +70,9 @@ linux:
       arch:
         - x64
   category: Game
-  synopsis: The Human Box — a living simulation
+  synopsis: The Human Network Box — a living simulation
   description: |
-    The Human Box is a tribal-to-civic simulation where every organism
+    The Human Network Box is a tribal-to-civic simulation where every organism
     has memory, dreams, relationships, and a lineage. The simulation
     and its worlds run locally on the player's computer.
   icon: build/icon.png

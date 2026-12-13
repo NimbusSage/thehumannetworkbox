@@ -154,7 +154,7 @@
     "autoUpdateDesc": "Check for new versions and offer to install them.",
     "startup": "Startup and background",
     "launchAtSignIn": "Launch at sign-in",
-    "launchAtSignInDesc": "Open The Human Box when you log in.",
+    "launchAtSignInDesc": "Open The Human Network Box when you log in.",
     "startHidden": "Start hidden",
     "startHiddenDesc": "Start in the tray without opening a window.",
     "pauseWhenHidden": "Pause when hidden",

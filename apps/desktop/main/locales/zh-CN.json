@@ -11,13 +11,13 @@
     "help": "帮助",
     "openGitHub": "打开 GitHub",
     "openWebsite": "打开 thehumanbox.com",
-    "about": "关于 The Human Box",
+    "about": "关于 The Human Network Box",
     "services": "服务",
-    "hide": "隐藏 The Human Box",
+    "hide": "隐藏 The Human Network Box",
     "hideOthers": "隐藏其他",
     "showAll": "全部显示",
     "quit": "退出",
-    "quitApp": "退出 The Human Box",
+    "quitApp": "退出 The Human Network Box",
     "close": "关闭窗口",
     "resetZoom": "实际大小",
     "zoomIn": "放大",
@@ -42,13 +42,13 @@
     "about": "v{version}\n持续运行的人工生命模拟。\nthehumanbox.com"
   },
   "dialog": {
-    "chooseSaveFolder": "选择 The Human Box 保存世界的位置",
-    "worldSaveFilter": "The Human Box 世界存档",
+    "chooseSaveFolder": "选择 The Human Network Box 保存世界的位置",
+    "worldSaveFilter": "The Human Network Box 世界存档",
     "exportSave": "导出可恢复的世界存档",
     "exportBeforeReset": "导出当前世界后再重置",
     "resetWorld": "开始新的本地世界？",
     "resetDetail": "当前世界会保留在这台电脑上的存档中。先导出一个单独的存档，可以多一份便携备份。",
-    "openWindowFailed": "The Human Box 无法打开窗口"
+    "openWindowFailed": "The Human Network Box 无法打开窗口"
   },
   "buttons": {
     "ok": "确定",
@@ -71,12 +71,12 @@
     "exitCode": "代码 {code}"
   },
   "startFailed": {
-    "title": "The Human Box 无法启动",
-    "simHeading": "The Human Box 无法启动本地模拟",
+    "title": "The Human Network Box 无法启动",
+    "simHeading": "The Human Network Box 无法启动本地模拟",
     "simHint": "请查看日志了解详情，然后在设置中重新启动本地模拟。",
-    "settingsHeading": "The Human Box 无法读取其设置",
+    "settingsHeading": "The Human Network Box 无法读取其设置",
     "settingsHint": "修复或删除上面提到的文件，然后重新启动。你现有的世界不会受影响。",
-    "pageTitle": "The Human Box — 启动错误",
+    "pageTitle": "The Human Network Box — 启动错误",
     "devtools": "如需更多信息，请按 {mac}（macOS）或 {win}（Windows/Linux）打开开发者工具。",
     "rendererFailed": "界面加载失败。"
   },

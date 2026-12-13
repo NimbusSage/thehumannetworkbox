@@ -266,7 +266,7 @@ export function acquireDataRootLock(
         !pidWasRecycled(owner.pid, owner.acquiredAt, identify)
       ) {
         throw new Error(
-          `this save folder is already open by another The Human Box process (pid ${owner.pid})`,
+          `this save folder is already open by another The Human Network Box process (pid ${owner.pid})`,
         );
       }
 

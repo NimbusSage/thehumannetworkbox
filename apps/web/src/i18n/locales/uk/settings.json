@@ -154,7 +154,7 @@
     "autoUpdateDesc": "Перевіряти нові версії та пропонувати встановлення.",
     "startup": "Запуск і фонова робота",
     "launchAtSignIn": "Запускати під час входу",
-    "launchAtSignInDesc": "Відкривати The Human Box під час входу в систему.",
+    "launchAtSignInDesc": "Відкривати The Human Network Box під час входу в систему.",
     "startHidden": "Запускати згорнутим",
     "startHiddenDesc": "Запускати в треї без відкриття вікна.",
     "pauseWhenHidden": "Пауза, коли приховано",

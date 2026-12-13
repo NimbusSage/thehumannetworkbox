@@ -154,7 +154,7 @@
     "autoUpdateDesc": "检查新版本并提示安装。",
     "startup": "启动与后台",
     "launchAtSignIn": "登录时启动",
-    "launchAtSignInDesc": "登录时打开 The Human Box。",
+    "launchAtSignInDesc": "登录时打开 The Human Network Box。",
     "startHidden": "隐藏启动",
     "startHiddenDesc": "在系统托盘中启动，不打开窗口。",
     "pauseWhenHidden": "隐藏时暂停",

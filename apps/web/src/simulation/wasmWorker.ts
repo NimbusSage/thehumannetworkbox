@@ -218,7 +218,7 @@ async function acquireWorldLock(id: string): Promise<boolean> {
   const wait = new AbortController()
   const giveUp = setTimeout(() => wait.abort(), LOCK_WAIT_MS)
   void navigator.locks
-    .request(`thehumanbox-world:${id}`, { mode: 'exclusive', signal: wait.signal }, async (lock) => {
+    .request(`humannetworkbox-world:${id}`, { mode: 'exclusive', signal: wait.signal }, async (lock) => {
       clearTimeout(giveUp)
       decide(lock !== null)
       if (!lock) return

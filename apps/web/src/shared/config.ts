@@ -72,7 +72,10 @@ const RAW_BASE = (ROOM_HOST ?? readRuntimeOverride() ?? '127.0.0.1:8000')
   .replace(/^wss?:\/\//, '')
   .replace(/\/$/, '')
 
-const isLocal = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(RAW_BASE)
+const isLocal =
+  /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(
+    RAW_BASE,
+  ) || /(^|\.)(local|lan)(:|$)/i.test(RAW_BASE)
 const httpScheme = isLocal ? 'http' : 'https'
 const wsScheme = isLocal ? 'ws' : 'wss'
 

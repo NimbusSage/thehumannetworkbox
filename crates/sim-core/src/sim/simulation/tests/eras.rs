@@ -377,3 +377,18 @@ fn a_tribe_that_dies_out_leaves_no_entry_tick_behind() {
     assert!(!sim.lineage_eras.contains_key("gone"));
     assert!(!sim.lineage_era_since.contains_key("gone"));
 }
+
+#[test]
+fn every_era_is_found_by_its_name_and_by_its_stable_id() {
+    use crate::sim::era::{Era, LADDER};
+
+    for era in LADDER {
+        assert_eq!(Era::from_name(era.name()), Some(era), "name {}", era.name());
+        assert_eq!(Era::from_name(era.id()), Some(era), "id {}", era.id());
+    }
+    // Ids are unique, so a rename can never make one era shadow another.
+    let mut ids: Vec<&str> = LADDER.iter().map(|e| e.id()).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), LADDER.len());
+}

@@ -66,7 +66,9 @@ impl BuildingKind {
             Quarry | Mine | SawMill | Tannery | Shipyard => Era::Bronze,
             Refinery | PowerPlant | Substation | WaterTower | Reservoir => Era::Industrial,
             GasStation | AutoShop | Garage | MallShop | Supermarket => Era::Modern,
-            OfficeTower | Skyscraper | Datacenter | Studio | GpsGroundStation => Era::Information,
+            OfficeTower | Skyscraper | Datacenter | Studio | GpsGroundStation | SubseaCable => {
+                Era::Information
+            }
             Spaceport | SolarArray | WindFarm | OrbitalRelay => Era::Atomic,
             DeepSpaceRelay => Era::Orbital,
             OrbitalLift | FusionPlant | Biodome | Cryolab | NanoFab => Era::Fusion,
@@ -122,7 +124,9 @@ impl BuildingKind {
             Hut | Statue | Fountain | Well | Lamppost | Signpost | MarketStall | FoodCart | Cart | Tent
             | Bench | Gate | GraveStone | FlagPole | Kiosk | BillBoard | TelephonePole | StreetLight
             | BusStop | Obelisk | Shrine | Crosswalk | SolarPanel | ChargingStation | RoboticArm | Drone
-            | HoloBoard | NeonSign | ArcadeBox | Pond | Fence | SatelliteDish | FoodTruck => (1, 1),
+            | HoloBoard | NeonSign | ArcadeBox | Pond | Fence | SatelliteDish | FoodTruck | SubseaCable => {
+                (1, 1)
+            }
             House | Inn | Bakery | Forge | Workshop | Granary | Mill | Windmill | Watermill | Bank | Wall
             | Tower | Lighthouse | Observatory | Tavern | Brewery | Butcher | Fishmonger | Cheesemonger
             | Tailor | Cobbler | Jeweler | Apothecary | Herbalist | Barbershop | Scribe | BookStore
@@ -197,20 +201,18 @@ impl BuildingKind {
             | Garage | MarketStall | FoodCart | FoodTruck | Kiosk | ArtGallery => Trade,
             Forge | Mill | Windmill | Watermill | Factory | Granary | Smithy | Goldsmith | Quarry | Mine
             | SawMill | Tannery | Refinery | PowerPlant | Substation | OfficeTower | Datacenter
-            | OrbitalRelay | DeepSpaceRelay
-            | Spaceport | OrbitalLift | SolarArray | WindFarm | FusionPlant | NeuralHub | AiCore
-            | Biodome | Cryolab | NanoFab | Hyperloop | Maglev | Megastructure | SolarPanel | WindTurbine
-            | RoboticArm | Drone | Greenhouse | Greenhouse2 | Vineyard | Ranch | Stable | Kennel
-            | Dovecote | MushroomFarm | Aquaculture | Pen | Barn | Hangar | Silo | Warehouse | Crane => {
-                Industry
-            }
+            | OrbitalRelay | DeepSpaceRelay | Spaceport | OrbitalLift | SolarArray | WindFarm
+            | FusionPlant | NeuralHub | AiCore | Biodome | Cryolab | NanoFab | Hyperloop | Maglev
+            | Megastructure | SolarPanel | WindTurbine | RoboticArm | Drone | Greenhouse | Greenhouse2
+            | Vineyard | Ranch | Stable | Kennel | Dovecote | MushroomFarm | Aquaculture | Pen | Barn
+            | Hangar | Silo | Warehouse | Crane => Industry,
             Hospital | Pharmacy | Clinic | Spa | Bathhouse | Hospital2 => Healthcare,
             Barracks | Wall | Tower | Watchtower | Gallows | PoliceStation | FireStation => Military,
             Plaza | Statue | Fountain | Fountain2 | Lighthouse | Lighthouse2 | Courthouse | CityHall
             | PostOffice | Monument | Obelisk | TriumphalArch | ClockTower | FlagPole | Signpost | Bench
             | Lamppost | StreetLight | TelephonePole | RadioTower | SatelliteDish | GpsGroundStation
-            | SatelliteUplink | HoloBoard | NeonSign
-            | BillBoard | Well | Garden | Orchard | Pond => Civic,
+            | SatelliteUplink | SubseaCable | HoloBoard | NeonSign | BillBoard | Well | Garden | Orchard
+            | Pond => Civic,
             Aqueduct | Bridge | TrainStation | Airport | Dock | Marina | Drydock | Shipyard | BusStop
             | ParkingLot | Crosswalk | Gate | Fence | ChargingStation | Cart => Infrastructure,
             Stadium | Theatre | MusicHall | Coliseum | PlayGround | Bandstand | Gazebo | Pavilion

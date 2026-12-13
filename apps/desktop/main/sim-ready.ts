@@ -84,7 +84,7 @@ function versionMismatchMessage(
   return (
     `The simulation already listening on 127.0.0.1:${port} is ${build} (${protocol}), ` +
     `but this app needs protocol ${SIM_WIRE_PROTOCOL}. ` +
-    "Quit any other copy of The Human Box, then open it again."
+    "Quit any other copy of The Human Network Box, then open it again."
   );
 }
 
