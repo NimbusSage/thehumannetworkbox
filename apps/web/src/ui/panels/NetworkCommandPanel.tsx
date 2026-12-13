@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { WorldState } from '../../shared/types'
 import { sendSandboxCommand } from '../../simulation/commandBus'
 import { Modal } from '../modals/Modal'
@@ -118,7 +118,7 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
   const defeatedMine = net?.companies.find((c) => c.owner === PLAYER && c.defeated)
   const [kind, setKind] = useState('isp')
   const [name, setName] = useState('')
-  const [buildKind, setBuildKind] = useState('datacenter')
+  const [buildKind, setBuildKind] = useState('tower')
   const [buildX, setBuildX] = useState('')
   const [buildY, setBuildY] = useState('')
   const [renameOpen, setRenameOpen] = useState(false)
@@ -185,6 +185,11 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
   }
   const build = async () => {
     if (!mine) return
+    const chosen = ships.find((b) => b.slug === buildKind)
+    if (chosen && (mine.sites ?? 0) < (chosen.unlock_sites ?? 0)) {
+      setStatus(`Locked: ${chosen.label} needs ${chosen.unlock_sites} running sites first.`)
+      return
+    }
     const fallback = homeTown
       ? { x: homeTown.center[0], y: homeTown.center[1] }
       : center()
@@ -233,6 +238,12 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
 
   const others = (net?.companies ?? []).filter((c) => mine && c.id !== mine.id)
   const homeTown = mine ? world?.towns?.find((t) => t.lineage_id === mine.lineage) : undefined
+  const chatEnd = useRef<HTMLUListElement | null>(null)
+  const chatCount = net?.chat?.length ?? 0
+  useEffect(() => {
+    const el = chatEnd.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [chatCount])
   const contractPct = Math.min(
     100,
     Math.round(
@@ -554,12 +565,17 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
           <div className="network-row">
             <select value={buildKind} onChange={(e) => setBuildKind(e.target.value)}>
               {ships.map((b) => (
-                <option key={b.slug} value={b.slug}>
+                <option
+                  key={b.slug}
+                  value={b.slug}
+                  disabled={(mine.sites ?? 0) < (b.unlock_sites ?? 0)}
+                >
                   {b.label}
                   {b.cost != null ? ` — ${b.cost}` : ''}
                   {b.power_use != null ? `, power ${b.power_use}` : ''}
                   {b.bandwidth != null ? `, bw ${b.bandwidth}` : ''}
                   {b.range != null ? `, range ${b.range}` : ''}
+                  {b.unlock_sites ? ` · needs ${b.unlock_sites} sites` : ''}
                 </option>
               ))}
             </select>
@@ -849,7 +865,7 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
         <>
           <hr className="network-hr" />
           <h4>Room chat</h4>
-          <ul className="network-log">
+          <ul className="network-log network-chat" ref={chatEnd}>
             {(net.chat ?? []).slice(-12).map((m, i) => (
               <li key={`${m.tick}-${i}`}>
                 <b>{m.name}</b> ({m.player}): {m.text}

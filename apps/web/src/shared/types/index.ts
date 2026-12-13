@@ -950,7 +950,15 @@ export interface WorldState {
       weakness?: string
     }[]
     kinds: { slug: string; label: string; blurb: string; strength?: string; weakness?: string; taken: boolean }[]
-    buildings: { slug: string; label: string; cost?: number; power_use?: number; bandwidth?: number; range?: number }[]
+    buildings: {
+      slug: string
+      label: string
+      cost?: number
+      power_use?: number
+      bandwidth?: number
+      range?: number
+      unlock_sites?: number
+    }[]
     relations?: {
       a: string
       b: string

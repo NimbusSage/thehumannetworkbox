@@ -96,9 +96,20 @@ pub const CONTRACTS: &[(&str, &str, u64, u64)] = &[
     ("merge", "Complete a merge", 1, 300),
 ];
 
+/// How many working sites a company needs before a kind unlocks. The
+/// network is a climb: a deep-space relay is not a first purchase.
+pub fn build_unlock_sites(slug: &str) -> u64 {
+    match slug {
+        "radio_tower" | "datacenter" | "satellite_dish" => 3,
+        "gps_ground_station" | "satellite_uplink" => 6,
+        "orbital_relay" => 9,
+        "deep_space_relay" | "subsea_cable" => 12,
+        _ => 0,
+    }
+}
+
 /// Stats for one catalog slug, if any.
-pub fn building_stats(slug: &str) -> Option<(u64, i64, u64, i32)> {
-    NETWORK_BUILDINGS
+pub fn building_stats(slug: &str) -> Option<(u64, i64, u64, i32)> {    NETWORK_BUILDINGS
         .iter()
         .find(|(s, _, _, _, _, _)| *s == slug)
         .map(|(_, _, cost, power, bw, range)| (*cost, *power, *bw, *range))

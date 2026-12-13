@@ -581,6 +581,9 @@ Review found real holes; this slice closes them.
   Long-range sites are stepping stones: a radio tower reaches 26, a
   satellite uplink 60, an undersea cable 220. Placement is a plan now, not a
   map-wide scatter.
+- **Network tiers.** Higher kinds need a bigger network first: radio tower,
+  data centre and dish at 3 sites; GPS and uplink at 6; orbital relay at 9;
+  deep-space relay and undersea cable at 12.
 - **A shared town is split.** When several companies serve one town its
   residents are divided between them, so two networks cannot both bill the
   same people.

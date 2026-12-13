@@ -225,6 +225,12 @@ impl Simulation {
         {
             return false;
         }
+        // A climb, not a shopping list: higher-tier kinds need a bigger
+        // running network first.
+        let sites = self.network.by_lineage(&lineage).map(|c| c.sites).unwrap_or(0);
+        if sites < super::build_unlock_sites(&kind) {
+            return false;
+        }
         let Some((cost, _, _, _)) = super::building_stats(&kind) else {
             return false;
         };
@@ -2090,6 +2096,7 @@ mod tests {
             r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
         ));
         let id = sim.network.companies[0].id.clone();
+        sim.network.companies[0].sites = 20;
         assert!(sim.apply_command_json(&format!(
             r#"{{"cmd":"civ_order","company":"{id}","player":"p1","order":"defend"}}"#
         )));
@@ -2284,6 +2291,7 @@ mod tests {
             r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
         ));
         let id = sim.network.companies[0].id.clone();
+        sim.network.companies[0].sites = 20;
         let lineage = sim.network.companies[0].lineage.clone();
         // Build power and a tower close together: supply must feed demand.
         let built = [(102, 102), (106, 102), (110, 108), (96, 110), (112, 96), (90, 92)]
@@ -2321,6 +2329,7 @@ mod tests {
             r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
         ));
         let id = sim.network.companies[0].id.clone();
+        sim.network.companies[0].sites = 20;
         let lineage = sim.network.companies[0].lineage.clone();
         let spots = [
             (102, 102),
@@ -2478,6 +2487,7 @@ mod tests {
             r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetTwo","player":"p1"}"#
         ));
         let id2 = sim2.network.companies[0].id.clone();
+        sim2.network.companies[0].sites = 20;
         let lineage2 = sim2.network.companies[0].lineage.clone();
         let built2 = spots.iter().any(|(x, y)| {
             sim2.apply_command_json(&format!(
@@ -2533,6 +2543,7 @@ mod tests {
             r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
         ));
         let id = sim.network.companies[0].id.clone();
+        sim.network.companies[0].sites = 20;
         let lineage = sim.network.companies[0].lineage.clone();
         let built = [(102, 102), (106, 102), (110, 108), (96, 110), (112, 96), (90, 92), (118, 102), (86, 100)]
             .iter()
@@ -2557,6 +2568,7 @@ mod tests {
             r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
         ));
         let id = sim.network.companies[0].id.clone();
+        sim.network.companies[0].sites = 20;
         let lineage = sim.network.companies[0].lineage.clone();
         let built = [(102, 102), (106, 102), (110, 108), (96, 110), (112, 96), (90, 92), (118, 102), (86, 100)]
             .iter()
@@ -2595,6 +2607,7 @@ mod tests {
             r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
         ));
         let id = sim.network.companies[0].id.clone();
+        sim.network.companies[0].sites = 20;
         // Enough funds for the expensive space sites; this test is about
         // the sky records, not the price.
         sim.network.companies[0].treasury = 1000;
@@ -2756,6 +2769,7 @@ mod tests {
             r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
         ));
         let id = sim.network.companies[0].id.clone();
+        sim.network.companies[0].sites = 20;
         let lineage = sim.network.companies[0].lineage.clone();
         let spots = [
             (102, 102),
@@ -2817,6 +2831,7 @@ mod tests {
             r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
         ));
         let id = sim.network.companies[0].id.clone();
+        sim.network.companies[0].sites = 20;
         sim.network.companies[0].treasury = 0;
         let before = sim.buildings.len();
         assert!(!sim.apply_command_json(&format!(
@@ -2952,6 +2967,7 @@ mod tests {
             r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
         ));
         let id = sim.network.companies[0].id.clone();
+        sim.network.companies[0].sites = 20;
         let lineage = sim.network.companies[0].lineage.clone();
         let far = (0..HEIGHT as i32)
             .flat_map(|y| (0..WIDTH as i32).map(move |x| (x, y)))
@@ -2985,6 +3001,7 @@ mod tests {
             r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
         ));
         let id = sim.network.companies[0].id.clone();
+        sim.network.companies[0].sites = 20;
         sim.network.companies[0].treasury = 1000;
         let water: Vec<(i32, i32)> = (0..HEIGHT as i32)
             .flat_map(|y| (0..WIDTH as i32).map(move |x| (x, y)))
@@ -3241,5 +3258,26 @@ mod tests {
         sim.tick_network();
         assert_eq!(sim.network.by_lineage(&l1).unwrap().connected_users, residents / 2);
         assert_eq!(sim.network.by_lineage(&l2).unwrap().connected_users, residents / 2);
+    }
+
+    #[test]
+    fn high_tier_sites_need_a_bigger_network() {
+        let mut sim = Simulation::new(7);
+        assert!(sim.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
+        ));
+        let id = sim.network.companies[0].id.clone();
+        sim.network.companies[0].treasury = 5000;
+        let spots = [(102, 102), (106, 102), (110, 108), (96, 110), (112, 96), (90, 92)];
+        let build = |sim: &mut Simulation| {
+            spots.iter().any(|(x, y)| {
+                sim.apply_command_json(&format!(
+                    r#"{{"cmd":"build_for_company","company":"{id}","player":"p1","kind":"deep_space_relay","x":{x},"y":{y}}}"#
+                ))
+            })
+        };
+        assert!(!build(&mut sim), "deep space is locked at 0 sites");
+        sim.network.companies[0].sites = 12;
+        assert!(build(&mut sim), "and open at 12 sites");
     }
 }

@@ -540,6 +540,7 @@ pub fn company_json(state: &CompanyState) -> serde_json::Value {
             .map(|(slug, label, cost, power_use, bandwidth, range)| serde_json::json!({
                 "slug": slug, "label": label, "cost": cost,
                 "power_use": power_use, "bandwidth": bandwidth, "range": range,
+                "unlock_sites": crate::sim::network::build_unlock_sites(slug),
             }))
             .collect::<Vec<_>>(),
         "leaderboard": leaderboard,
