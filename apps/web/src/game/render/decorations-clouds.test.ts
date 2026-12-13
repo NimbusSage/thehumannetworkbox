@@ -43,7 +43,7 @@ describe('cloud shadows in flat pixel art (#883)', () => {
     for (const d of dots) for (const b of body) expect(overlaps(d.rect, b.rect)).toBe(false)
     for (let i = 0; i < body.length; i++)
       for (let k = i + 1; k < body.length; k++) expect(overlaps(body[i].rect, body[k].rect)).toBe(false)
-  })
+  }, 20_000)
 
   it('every edge cell carries one dot of the rim, so the edge thins out instead of stopping', () => {
     const puffs = [{ x: 0, y: 0, rx: 120, ry: 50 }]

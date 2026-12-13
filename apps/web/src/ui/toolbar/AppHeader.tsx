@@ -7,6 +7,8 @@ import { MoreDropdown } from './MoreDropdown'
 import { PhoneMenu } from './PhoneMenu'
 import { ToolSprite } from './ToolSprite'
 import { LogoMark } from '../brand/LogoMark'
+import { KindEmblem } from '../brand/kind-emblem'
+import { readRoomSession } from '../../simulation/room'
 import { getDesktop } from '../../shared/desktop'
 import { canUseFullscreen, toggleElementFullscreen } from '../../shared/fullscreen'
 import { trackEvent } from '../../shared/observability'
@@ -54,6 +56,12 @@ export function AppHeader({
   const nerdStats = useNerdStats()
   const badgesLocked = useOpeningGuide((s) => openingHides(s.beat, 'powers'))
   const actionsLocked = useOpeningGuide((s) => openingHides(s.beat, 'header'))
+  // Your organisation, always in sight: the header chip that opens the
+  // network panel. In a room the token names you; solo play is "local".
+  const player = readRoomSession()?.player ?? 'local'
+  const mine = world?.network_companies?.companies.find(
+    (c) => c.owner === player && !c.defeated,
+  )
 
   const togglePanel = useUIStore((s) => s.togglePanel)
   const toggleLeft = useUIStore((s) => s.toggleLeft)
@@ -209,6 +217,25 @@ export function AppHeader({
           </Tooltip>
         )}
         {world && <WeatherChip world={world} />}
+        {mine ? (
+          <Tooltip
+            tip={tip(
+              mine.name,
+              `Treasury ${mine.treasury} · contract ${mine.contract_label ?? 'none'} (${mine.contract_progress ?? 0}/${mine.contract_target ?? 0})`,
+            )}
+          >
+            <button
+              type="button"
+              className="hdr-chip company-chip"
+              onClick={onOpenNetwork}
+              aria-label={`${mine.name}, treasury ${mine.treasury}`}
+            >
+              <KindEmblem kind={mine.kind} size={12} />
+              <span className="hdr-chip-label company-chip-name">{mine.name}</span>
+              <span className="company-chip-money">{mine.treasury}</span>
+            </button>
+          </Tooltip>
+        ) : null}
       </div>
       {world && (
         <div className="header-actions" aria-disabled={actionsLocked || undefined} inert={actionsLocked}>

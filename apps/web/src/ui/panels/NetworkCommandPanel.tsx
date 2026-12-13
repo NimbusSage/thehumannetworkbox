@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { WorldState } from '../../shared/types'
 import { sendSandboxCommand } from '../../simulation/commandBus'
 import { Modal } from '../modals/Modal'
-import { KIND_BELIEF, KindEmblem } from './kind-emblem'
+import { KIND_BELIEF, KindEmblem } from '../brand/kind-emblem'
 import { API_BASE } from '../../shared/config'
 import {
   buildRoomLink,
