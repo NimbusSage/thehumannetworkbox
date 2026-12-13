@@ -1,0 +1,115 @@
+import { useEffect, useRef } from 'react'
+import type { WorldState } from '../../shared/types'
+import type { MapCamera, MapSize } from './camera-controls'
+import { markerScreenPoint } from './fallen-marker-position'
+import { readRoomSession } from '../../simulation/room'
+import { TILE } from '../model/palette'
+
+interface Props {
+  world: WorldState
+  cameraRef: { current: MapCamera }
+  viewport: MapSize
+}
+
+const CELL = 8
+const PAD = 2
+
+function ownCompanyId(world: WorldState): string | null {
+  const player = readRoomSession()?.player ?? 'local'
+  const mine = world.network_companies?.companies.find((c) => c.owner === player && !c.defeated)
+  return mine?.id ?? null
+}
+
+function buildMask(seen: { x: number; y: number; r: number }[], width: number, height: number): Uint8Array {
+  const mask = new Uint8Array(width * height).fill(1)
+  for (const s of seen) {
+    const r = Math.max(0, Math.floor(s.r))
+    const x0 = Math.max(0, Math.floor(s.x / CELL) - Math.ceil(r / CELL) - PAD)
+    const x1 = Math.min(width - 1, Math.ceil(s.x / CELL) + Math.ceil(r / CELL) + PAD)
+    const y0 = Math.max(0, Math.floor(s.y / CELL) - Math.ceil(r / CELL) - PAD)
+    const y1 = Math.min(height - 1, Math.ceil(s.y / CELL) + Math.ceil(r / CELL) + PAD)
+    for (let cy = y0; cy <= y1; cy++) {
+      for (let cx = x0; cx <= x1; cx++) {
+        const dx = cx * CELL + CELL / 2 - s.x
+        const dy = cy * CELL + CELL / 2 - s.y
+        if (dx * dx + dy * dy <= r * r) mask[cy * width + cx] = 0
+      }
+    }
+  }
+  return mask
+}
+
+export function FogOverlay({ world, cameraRef, viewport }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const latest = useRef({ world, viewport })
+  latest.current = { world, viewport }
+
+  useEffect(() => {
+    let frame = 0
+    const draw = () => {
+      const { world: w, viewport: view } = latest.current
+      const canvas = canvasRef.current
+      if (canvas && view.w > 0 && view.h > 0) {
+        const mineId = ownCompanyId(w)
+        const seenAll = w.network_companies?.seen ?? []
+        const seen = mineId ? seenAll.filter((s) => s.company_id === mineId) : []
+        const width = Math.ceil(w.grid.width / CELL)
+        const height = Math.ceil(w.grid.height / CELL)
+        if (seen.length === 0 || width <= 0 || height <= 0) {
+          canvas.style.display = 'none'
+        } else {
+          canvas.style.display = ''
+          if (canvas.width !== view.w) canvas.width = view.w
+          if (canvas.height !== view.h) canvas.height = view.h
+          const mask = buildMask(seen, width, height)
+          const off = document.createElement('canvas')
+          off.width = width
+          off.height = height
+          const octx = off.getContext('2d')
+          if (octx) {
+            const img = octx.createImageData(width, height)
+            for (let i = 0; i < width * height; i++) {
+              if (mask[i] === 1) {
+                const p = i * 4
+                img.data[p] = 8
+                img.data[p + 1] = 10
+                img.data[p + 2] = 16
+                img.data[p + 3] = 150
+              }
+            }
+            octx.putImageData(img, 0, 0)
+            const ctx = canvas.getContext('2d')
+            if (ctx) {
+              ctx.clearRect(0, 0, view.w, view.h)
+              ctx.imageSmoothingEnabled = false
+              const ox = w.grid.origin_x ?? 0
+              const oy = w.grid.origin_y ?? 0
+              const cam = cameraRef.current
+              const topLeft = markerScreenPoint([ox, oy], { x: ox, y: oy }, cam, view)
+              const scale = TILE * cam.zoom
+              ctx.drawImage(off, topLeft.x, topLeft.y, width * CELL * scale, height * CELL * scale)
+            }
+          }
+        }
+      }
+      frame = requestAnimationFrame(draw)
+    }
+    frame = requestAnimationFrame(draw)
+    return () => cancelAnimationFrame(frame)
+  }, [cameraRef])
+
+  return (
+    <canvas
+      ref={canvasRef}
+      data-fog="1"
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        zIndex: 5,
+        pointerEvents: 'none',
+        display: 'none',
+      }}
+    />
+  )
+}

@@ -10,7 +10,7 @@ pub mod control;
 pub mod orders;
 pub mod relations;
 
-pub use company::{company_json, Company, CompanyKind, CompanyState, IncidentRecord, PacketRoute, SatelliteRecord};
+pub use company::{company_json, Company, CompanyKind, CompanyState, IncidentRecord, PacketRoute, SatelliteRecord, SeenCircle};
 pub use control::NetworkState;
 pub use orders::{AdminLogEntry, CivOrder, DirectOrder, HostileAction};
 pub use relations::{pair_key, Relation, RelationEntry, TRUCE_TICKS};

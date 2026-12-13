@@ -422,3 +422,35 @@ satellite mark and its ring in the page, with no page errors.
 Still not built, told plain: no hill block, no per tile weather,
 no jam act, and no fog of war yet. Delay is a modelled number.
 Commands do not arrive late.
+
+## Fog of war (slice 12)
+
+Fog of war means dark ground you cannot see. Each company now
+has seen ground. It is the ground its working sites reach right
+now, plus a small patch on each town it serves. Reach uses the
+same rules as town coverage. Rain cuts sky reach in half.
+The sim sends the circles to the web layer each frame. The web
+layer draws dark squares on all ground outside your own circles.
+It draws nothing when the list is empty. An old save with no
+circles shows no fog until the next network tick fills them.
+
+Other players keep the full map in this slice. The sim sends
+all companies' circles in one list. The web layer picks only
+your company's circles. A true per-player map needs a server
+change. That is not built in this slice.
+
+No game rule reads seen ground yet. Towns, income, and attacks
+work as before. Sight by hills and moving scouts is not built.
+Fog here means network reach only, not eyes on the ground.
+
+Checks for slice 12: network tests 26 passed. The new asserts
+in the rain test check one reach-60 circle and two town circles
+in clear weather, then one reach-30 circle and one town circle
+in rain. The type check passed. Web tests 17 passed, with 3 new
+fog tests. Both browser code builds passed. The app bundle
+build passed. The headless browser run found the fog canvas
+with no page errors.
+
+Still not built, told plain: no hill block, no per tile weather,
+no jam act, no true per-player server fog, and no scout sight.
+Delay is a modelled number. Commands do not arrive late.

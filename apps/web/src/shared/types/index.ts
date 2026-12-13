@@ -970,6 +970,7 @@ export interface WorldState {
     }[]
     incidents?: { tick: number; company_id: string; company_name: string; kind: string; detail: string }[]
     routes?: { a_company: string; b_company: string; a_town: number; b_town: number; bandwidth: number }[]
+    seen?: { company_id: string; x: number; y: number; r: number }[]
     satellites?: {
       company_id: string
       company_name: string

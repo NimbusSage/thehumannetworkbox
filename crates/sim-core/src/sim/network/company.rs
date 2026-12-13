@@ -291,6 +291,13 @@ pub struct CompanyState {
     /// keeps the last known sky list until the next network tick.
     #[serde(default)]
     pub satellites: Vec<SatelliteRecord>,
+    /// Fog of war (slice 12): ground each company can see right now,
+    /// as one circle per working site plus one small circle per
+    /// served town. Rebuilt every network tick. Empty (a save from
+    /// before this field, or before the first tick) means the web
+    /// layer draws no fog until the next tick fills it.
+    #[serde(default)]
+    pub seen_circles: Vec<SeenCircle>,
     /// True when a player has claimed the admin role. Admin god tools
     /// need this plus the per-session token checked by the host app.
     pub admin_enabled: bool,
@@ -350,6 +357,18 @@ pub struct SatelliteRecord {
     pub ground_x: i32,
     #[serde(default)]
     pub ground_y: i32,
+}
+
+/// One seen-ground circle for the fog of war (slice 12). The
+/// centre is a tile position and the radius is in tiles. A
+/// company's seen ground is the union of its circles.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SeenCircle {
+    pub company_id: String,
+    pub x: i32,
+    pub y: i32,
+    pub radius: u32,
 }
 
 impl CompanyState {
@@ -481,6 +500,9 @@ pub fn company_json(state: &CompanyState) -> serde_json::Value {
             "altitude_km": s.altitude_km, "coverage": s.coverage,
             "effective_coverage": effective_of(s),
             "ground_x": s.ground_x, "ground_y": s.ground_y,
+        })).collect::<Vec<_>>(),
+        "seen": state.seen_circles.iter().map(|s| serde_json::json!({
+            "company_id": s.company_id, "x": s.x, "y": s.y, "r": s.radius,
         })).collect::<Vec<_>>(),
     })
 }

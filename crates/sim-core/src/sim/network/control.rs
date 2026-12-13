@@ -1004,6 +1004,59 @@ impl Simulation {
             }
         }
         served_towns.iter_mut().for_each(|v| v.sort_unstable());
+        // Slice 12: fog of war. Seen ground for each company is the
+        // union of one circle per working site (effective reach,
+        // with the slice 5 and kind rules and the slice 10 rain
+        // halving, exactly as town coverage computes it) plus one
+        // small circle of radius 6 on each served town. No game
+        // rule reads seen ground yet; the web layer only draws it
+        // for the human player who owns the company. No RNG draw.
+        {
+            let rainy = matches!(self.weather.phase(tick), "rain" | "storm");
+            let mut circles: Vec<crate::sim::network::SeenCircle> = Vec::new();
+            for s in &site_list {
+                let (_c, _p, _bw, range) = super::building_stats(&s.slug).unwrap_or((0, 0, 0, 0));
+                let mut r = range;
+                if self.network.companies[s.company].order == "expand" {
+                    r = range * 5 / 4;
+                }
+                if self.network.companies[s.company].kind == CompanyKind::CommunityMesh
+                    && matches!(
+                        s.slug.as_str(),
+                        "tower" | "radio_tower" | "telephone_pole" | "satellite_dish"
+                    )
+                {
+                    r = range * 3 / 2;
+                }
+                let sky_sensitive = matches!(
+                    s.slug.as_str(),
+                    "satellite_uplink" | "orbital_relay" | "deep_space_relay" | "satellite_dish"
+                        | "telephone_pole"
+                );
+                if sky_sensitive && rainy {
+                    r /= 2;
+                }
+                circles.push(crate::sim::network::SeenCircle {
+                    company_id: self.network.companies[s.company].id.clone(),
+                    x: s.x,
+                    y: s.y,
+                    radius: r.max(0) as u32,
+                });
+            }
+            for (ti, (_, _, tx, ty, _)) in towns.iter().enumerate() {
+                for i in 0..n {
+                    if served_by[i][ti] {
+                        circles.push(crate::sim::network::SeenCircle {
+                            company_id: self.network.companies[i].id.clone(),
+                            x: *tx,
+                            y: *ty,
+                            radius: 6,
+                        });
+                    }
+                }
+            }
+            self.network.seen_circles = circles;
+        }
         // Town residents and used bandwidth.
         let mut connected = vec![0u64; n];
         let mut town_count = vec![0u64; n];
@@ -1874,6 +1927,26 @@ mod tests {
         assert_eq!(c.towns_connected, 2, "clear weather serves both towns");
         assert_eq!(sim.network.satellites[0].coverage, 60);
         assert_eq!(sim.network.satellites[0].effective_coverage, 60);
+        // Slice 12: seen ground. One circle for the uplink site with
+        // reach 60 on the clear tick, plus one radius-6 circle for
+        // each of the two served towns. No circle for any other
+        // company exists in this world.
+        let seen60 = sim
+            .network
+            .seen_circles
+            .iter()
+            .filter(|s| s.company_id == id && s.radius == 60)
+            .count();
+        assert_eq!(seen60, 1, "one seen circle for the uplink site");
+        let seen_towns: Vec<&crate::sim::network::SeenCircle> = sim
+            .network
+            .seen_circles
+            .iter()
+            .filter(|s| s.company_id == id && s.radius == 6)
+            .collect();
+        assert_eq!(seen_towns.len(), 2, "one small seen circle per served town");
+        let town_xs: Vec<i32> = seen_towns.iter().map(|s| s.x).collect();
+        assert!(town_xs.contains(&(gx + 20)) && town_xs.contains(&(gx + 45)));
         // Rain in the world: sky reach halves (60 to 30 tiles).
         sim.weather.kind = 1;
         sim.weather.start_tick = 1200;
@@ -1889,6 +1962,26 @@ mod tests {
         assert_eq!(sim.network.satellites.len(), 1, "sky record stays in rain");
         assert_eq!(sim.network.satellites[0].coverage, 60);
         assert_eq!(sim.network.satellites[0].effective_coverage, 30);
+        // Slice 12: in rain the uplink seen circle shrinks to 30
+        // and only the 20-tile town keeps its small circle. The
+        // 45-tile town is cut off, so it has no circle any more.
+        assert_eq!(
+            sim.network
+                .seen_circles
+                .iter()
+                .filter(|s| s.company_id == id && s.radius == 30)
+                .count(),
+            1,
+            "uplink seen circle halved in rain"
+        );
+        let rain_towns: Vec<i32> = sim
+            .network
+            .seen_circles
+            .iter()
+            .filter(|s| s.company_id == id && s.radius == 6)
+            .map(|s| s.x)
+            .collect();
+        assert_eq!(rain_towns, vec![gx + 20], "only the near town stays seen in rain");
 
         // Radio towers keep full reach in rain. Range 26, town 20 away.
         let mut sim2 = Simulation::new(7);
