@@ -394,3 +394,31 @@ and counts again. Rain towns must not exceed clear towns.
 Still not built, told plain: no hill block, no per tile weather,
 no jam act, and no fog of war yet. Delay is a modelled number.
 Commands do not arrive late.
+
+## Exact rain test and true ring (slice 11)
+
+The slice 10 rain test was weak. Equal town counts passed it.
+It now proves the rule at exact distances. One town sits 45 tiles
+from an uplink. One sits 20 tiles away. Uplink reach is 60 tiles
+in clear weather and 30 tiles in rain. Clear weather serves both
+towns. Rain serves only the 20-tile town. A radio tower town at
+20 tiles stays served in both weathers. No random draw changed.
+
+Each sky record now carries its reach right now, called
+effective_coverage. It equals catalog reach in clear weather.
+It halves in rain or storm, by the same rule as town coverage.
+Old saves with no such value still read as full reach until the
+next network tick rebuilds the record. The web ring now draws
+this value. The mark title shows the reach now, and the clear
+reach too when they differ. The marker unit test now sets the
+element size for one frame and checks the ring width matches
+the cut reach.
+
+Checks for slice 11: network tests 26 passed. The type check
+passed. Web tests 14 passed. Both browser code builds passed.
+The app bundle build passed. The headless browser run found the
+satellite mark and its ring in the page, with no page errors.
+
+Still not built, told plain: no hill block, no per tile weather,
+no jam act, and no fog of war yet. Delay is a modelled number.
+Commands do not arrive late.

@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { SatelliteMarkers } from './SatelliteMarkers'
 import type { WorldState } from '../../shared/types'
 import type { MapCamera } from './camera-controls'
+import { TILE } from '../model/palette'
 
 beforeAll(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true))
 afterAll(() => vi.unstubAllGlobals())
@@ -60,6 +61,39 @@ describe('SatelliteMarkers', () => {
     expect(marks[0]!.getAttribute('data-satellite-kind')).toBe('satellite_uplink')
     expect(marks[0]!.getAttribute('title')).toContain('Satellite uplink')
     expect(marks[0]!.getAttribute('title')).toContain('800 km')
+  })
+
+  it('ring uses effective reach when rain cuts the sky link', () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb)
+      return frames.length
+    })
+    const host = mount(
+      worldWith([
+        {
+          company_id: 'c1',
+          company_name: 'NetOne',
+          kind: 'satellite_uplink',
+          label: 'Satellite uplink',
+          angle_deg: 90,
+          altitude_km: 800,
+          coverage: 60,
+          effective_coverage: 30,
+          ground_x: 10,
+          ground_y: 12,
+        },
+      ]),
+    )
+    const first = frames[0]
+    expect(first).toBeTypeOf('function')
+    act(() => first!(0))
+    const ring = host.querySelector('.satellite-coverage') as HTMLElement
+    expect(ring.style.width).toBe(`${30 * TILE * 2}px`)
+    const title = host.querySelector('.satellite-marker')!.getAttribute('title') ?? ''
+    expect(title).toContain('reach 30')
+    expect(title).toContain('clear reach 60')
+    vi.unstubAllGlobals()
   })
 
   it('draws nothing when the sky list is empty', () => {

@@ -891,6 +891,17 @@ impl Simulation {
                 angle_deg: (tick * step + (s.building as u64) * 37) % 360,
                 altitude_km: altitude,
                 coverage: range.max(0) as u64,
+                // Slice 11: the reach right now. Rain or storm
+                // halves it, the same rule as town coverage below
+                // (sky sites are always sky-sensitive). No RNG draw.
+                effective_coverage: {
+                    let full = range.max(0) as u64;
+                    if matches!(self.weather.phase(tick), "rain" | "storm") {
+                        full / 2
+                    } else {
+                        full
+                    }
+                },
                 ground_x: s.x,
                 ground_y: s.y,
             });
@@ -1816,6 +1827,10 @@ mod tests {
 
     #[test]
     fn rain_halves_sky_link_reach_but_not_radio_towers() {
+        use crate::sim::civ::civ_tick::town::Town;
+        // Sky link: uplink range is 60 tiles. A town 45 tiles away
+        // is served in clear weather and cut off when rain halves
+        // the reach to 30. A town 20 tiles away stays served.
         let mut sim = Simulation::new(7);
         assert!(sim.apply_command_json(
             r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetOne","player":"p1"}"#
@@ -1829,24 +1844,98 @@ mod tests {
             ))
         });
         assert!(built, "uplink should fit near home");
+        // Only our two test towns count from here on.
+        sim.towns.clear();
         sim.weather.kind = 0;
         sim.weather.duration = 0;
+        sim.weather.intensity = 0.0;
         sim.tick_count = 600;
         sim.tick_network();
-        let clear_towns = sim.network.by_lineage(&lineage).unwrap().towns_connected;
-        // Rain in the world: sky reach halves (60 to 30 tiles).
-        sim.weather.kind = 1;
-        sim.weather.start_tick = 600;
-        sim.weather.duration = 900;
-        sim.weather.intensity = 0.8;
+        assert_eq!(sim.network.satellites.len(), 1, "one sky record for the uplink");
+        let (gx, gy) = (
+            sim.network.satellites[0].ground_x,
+            sim.network.satellites[0].ground_y,
+        );
+        sim.towns.push(Town {
+            id: 9001,
+            lineage: lineage.clone().into(),
+            center: [gx + 20, gy],
+            ..Default::default()
+        });
+        sim.towns.push(Town {
+            id: 9002,
+            lineage: lineage.clone().into(),
+            center: [gx + 45, gy],
+            ..Default::default()
+        });
         sim.tick_count = 1200;
         sim.tick_network();
-        let rain_towns = sim.network.by_lineage(&lineage).unwrap().towns_connected;
-        assert!(
-            rain_towns <= clear_towns,
-            "rain must not serve more towns than clear weather: clear={clear_towns} rain={rain_towns}"
+        let c = sim.network.by_lineage(&lineage).unwrap();
+        assert_eq!(c.towns_connected, 2, "clear weather serves both towns");
+        assert_eq!(sim.network.satellites[0].coverage, 60);
+        assert_eq!(sim.network.satellites[0].effective_coverage, 60);
+        // Rain in the world: sky reach halves (60 to 30 tiles).
+        sim.weather.kind = 1;
+        sim.weather.start_tick = 1200;
+        sim.weather.duration = 900;
+        sim.weather.intensity = 0.8;
+        sim.tick_count = 1800;
+        sim.tick_network();
+        let c = sim.network.by_lineage(&lineage).unwrap();
+        assert_eq!(
+            c.towns_connected, 1,
+            "rain cuts the 45-tile town and keeps the 20-tile town"
         );
         assert_eq!(sim.network.satellites.len(), 1, "sky record stays in rain");
+        assert_eq!(sim.network.satellites[0].coverage, 60);
+        assert_eq!(sim.network.satellites[0].effective_coverage, 30);
+
+        // Radio towers keep full reach in rain. Range 26, town 20 away.
+        let mut sim2 = Simulation::new(7);
+        assert!(sim2.apply_command_json(
+            r#"{"cmd":"found_company","x":100.0,"y":100.0,"kind":"isp","name":"NetTwo","player":"p1"}"#
+        ));
+        let id2 = sim2.network.companies[0].id.clone();
+        let lineage2 = sim2.network.companies[0].lineage.clone();
+        let built2 = spots.iter().any(|(x, y)| {
+            sim2.apply_command_json(&format!(
+                r#"{{"cmd":"build_for_company","company":"{id2}","player":"p1","kind":"radio_tower","x":{x},"y":{y}}}"#
+            ))
+        });
+        assert!(built2, "radio tower should fit near home");
+        sim2.towns.clear();
+        let (tx, ty) = sim2
+            .buildings
+            .iter()
+            .find(|b| b.kind.name() == "radio_tower")
+            .map(|b| (b.x, b.y))
+            .expect("radio tower site");
+        sim2.towns.push(Town {
+            id: 9003,
+            lineage: lineage2.clone().into(),
+            center: [tx + 20, ty],
+            ..Default::default()
+        });
+        sim2.weather.kind = 0;
+        sim2.weather.duration = 0;
+        sim2.tick_count = 600;
+        sim2.tick_network();
+        assert_eq!(
+            sim2.network.by_lineage(&lineage2).unwrap().towns_connected,
+            1,
+            "clear weather serves the tower town"
+        );
+        sim2.weather.kind = 1;
+        sim2.weather.start_tick = 600;
+        sim2.weather.duration = 900;
+        sim2.weather.intensity = 0.8;
+        sim2.tick_count = 1200;
+        sim2.tick_network();
+        assert_eq!(
+            sim2.network.by_lineage(&lineage2).unwrap().towns_connected,
+            1,
+            "rain does not cut a radio tower town"
+        );
     }
 
     #[test]

@@ -338,6 +338,13 @@ pub struct SatelliteRecord {
     pub altitude_km: u64,
     /// Reach in tiles, from the ground site catalog range.
     pub coverage: u64,
+    /// Reach in tiles right now (slice 11). Equals `coverage` in
+    /// clear weather; halved in rain or storm, exactly like the
+    /// town coverage rule in `tick_network`. The web ring draws
+    /// this, so the ring tells the truth. Rebuilt every network
+    /// tick with the record, like `angle_deg`.
+    #[serde(default)]
+    pub effective_coverage: u64,
     /// Ground site position in tiles (slice 7, for the map draw).
     #[serde(default)]
     pub ground_x: i32,
@@ -357,6 +364,17 @@ impl CompanyState {
     }
     pub fn kind_taken(&self, kind: CompanyKind) -> bool {
         self.companies.iter().any(|c| c.kind == kind && !c.defeated)
+    }
+}
+
+/// Effective reach for the web layer (slice 11). Records built
+/// before this field existed keep the full catalog reach until the
+/// next network tick rebuilds them.
+fn effective_of(s: &SatelliteRecord) -> u64 {
+    if s.effective_coverage == 0 {
+        s.coverage
+    } else {
+        s.effective_coverage
     }
 }
 
@@ -461,6 +479,7 @@ pub fn company_json(state: &CompanyState) -> serde_json::Value {
             "company_id": s.company_id, "company_name": s.company_name,
             "kind": s.kind, "label": s.label, "angle_deg": s.angle_deg,
             "altitude_km": s.altitude_km, "coverage": s.coverage,
+            "effective_coverage": effective_of(s),
             "ground_x": s.ground_x, "ground_y": s.ground_y,
         })).collect::<Vec<_>>(),
     })

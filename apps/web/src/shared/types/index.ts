@@ -978,6 +978,7 @@ export interface WorldState {
       angle_deg: number
       altitude_km: number
       coverage: number
+      effective_coverage?: number
       ground_x?: number
       ground_y?: number
     }[]

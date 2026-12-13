@@ -59,7 +59,7 @@ export function SatelliteMarkers({ world, cameraRef, viewport }: Props) {
           cameraRef.current,
           view,
         )
-        const cov = Math.max(0, s.coverage ?? 0)
+        const cov = Math.max(0, s.effective_coverage ?? s.coverage ?? 0)
         const ringEl = rings.current.get(key)
         if (ringEl) {
           const size = Math.round(cov * TILE * cameraRef.current.zoom * 2)
@@ -99,7 +99,7 @@ export function SatelliteMarkers({ world, cameraRef, viewport }: Props) {
     <>
       {sats.map((s, i) => {
         const key = `${s.company_id}-${s.kind}-${i}`
-        const title = `${s.label} - ${s.company_name}: angle ${s.angle_deg}, height ${s.altitude_km} km, reach ${s.coverage}`
+        const title = `${s.label} - ${s.company_name}: angle ${s.angle_deg}, height ${s.altitude_km} km, reach ${s.effective_coverage ?? s.coverage}${(s.effective_coverage ?? s.coverage) !== s.coverage ? ` (clear reach ${s.coverage})` : ''}`
         return (
           <div key={key}>
             <div
