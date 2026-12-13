@@ -130,10 +130,11 @@ export type IncomingWorldFrame = Pick<
 export async function fetchSnapshotWithProgress(
   url: string,
   signal?: AbortSignal,
+  headers?: Record<string, string>,
 ): Promise<ArrayBuffer | null> {
   let resp: Response
   try {
-    resp = await fetch(url, { cache: 'no-store', signal })
+    resp = await fetch(url, { cache: 'no-store', signal, headers })
   } catch {
     return null
   }

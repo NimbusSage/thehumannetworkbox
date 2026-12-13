@@ -320,7 +320,7 @@ pub(super) fn join_room(code: &str, password: Option<&str>) -> Result<(String, S
     Ok((player, token))
 }
 
-fn lookup_token(token: &str) -> Option<(String, bool)> {
+pub(super) fn lookup_token(token: &str) -> Option<(String, bool)> {
     let key = sha256_hex(token.trim().as_bytes());
     let store = lock_store();
     store.tokens.get(&key).map(|t| (t.player.clone(), t.host))

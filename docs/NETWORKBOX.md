@@ -465,3 +465,19 @@ company, centre, and radius. Old saves load with no remembered
 list. The first tick fills it. No game rule reads this list.
 It is a display layer only, like slice 12 fog. It is sent as a
 plain list for now. A packed bit form is a later slice.
+
+## Per-player lists from the server (slice 14)
+
+In room mode the server filters sight lists per player. A member
+client gets only circles for companies it owns. The host client
+gets all circles. With rooms off the server sends frames as
+before, with no filter. A client with no valid token gets empty
+lists in room mode. The web client sends its room token as
+`?token=` on the socket URL. It sends the same token as a header
+on the snapshot request. The rest of the frame is not filtered.
+Any client can still read company stats, towns, and creatures
+in the frame. This is an honest-client filter, not true fog.
+Checks for slice 14: server transport tests 6 passed, with 2 new
+filter tests. The type check passed. Web fog and sky mark tests
+passed. The app bundle build passed. No browser code rebuild was
+needed. No sim rule changed.

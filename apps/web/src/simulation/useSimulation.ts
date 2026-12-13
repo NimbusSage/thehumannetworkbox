@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { WorldState, GridState, OrganismState, AnimalState, OrgDetail, OrgLife } from '../shared/types'
 import { WS_BASE, API_BASE, IS_LOCAL_SERVER, IS_ROOM_LINK, sandboxHeaders } from '../shared/config'
-import { roomHeaders } from './room'
+import { roomHeaders, readRoomSession } from './room'
 import { FAILED_OUTCOME, parseCommandOutcome, type CommandOutcome } from './command-outcome'
 import { useWorldStore } from '../state/worldStore'
 import { useUIStore } from '../state/store'
@@ -235,7 +235,7 @@ export function useSimulation(source: WorldSource = 'native'): {
           requestSnapshotResync(true)
         }, retryMs)
       }
-      fetchSnapshotWithProgress(SNAPSHOT_URL, ctl.signal)
+      fetchSnapshotWithProgress(SNAPSHOT_URL, ctl.signal, roomHeaders())
         .then((buf) => {
           if (destroyed || ctl.signal.aborted) return
           if (buf == null) {
@@ -774,7 +774,8 @@ export function useSimulation(source: WorldSource = 'native'): {
       ) {
         return
       }
-      const ws = new WebSocket(WS_URL)
+      const roomToken = readRoomSession()?.token
+      const ws = new WebSocket(roomToken ? `${WS_URL}?token=${encodeURIComponent(roomToken)}` : WS_URL)
       ws.binaryType = 'arraybuffer'
       // Detach the outgoing socket before adopting a new one. Without this
       // its `onclose` can still fire afterwards and flip `connected` back to

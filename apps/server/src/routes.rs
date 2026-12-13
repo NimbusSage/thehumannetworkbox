@@ -3,7 +3,7 @@ use std::sync::Arc;
 use axum::body::Bytes;
 use axum::{
     extract::ws::{Message, WebSocket},
-    extract::{Path, State, WebSocketUpgrade},
+    extract::{Path, Query, State, WebSocketUpgrade},
     http::StatusCode,
     response::IntoResponse,
     Json,
@@ -30,17 +30,34 @@ pub fn hello_message() -> String {
     .to_string()
 }
 
-pub async fn ws_handler(ws: WebSocketUpgrade, State(s): State<AppState>) -> impl IntoResponse {
+pub async fn ws_handler(ws: WebSocketUpgrade, headers: axum::http::HeaderMap, q: Query<std::collections::HashMap<String, String>>, State(s): State<AppState>) -> impl IntoResponse {
     let rx = s.tx.subscribe();
     let sim = s.sim.clone();
     let resync_request = s.resync_request.clone();
     let transport_stats = s.transport_stats.clone();
+    // Slice 14: in room mode the socket holder filters frames
+    // per player. Rooms off: no filter. Host token: full frame.
+    // Member token: only own circles (see transport filter).
+    let filter_for: Option<(String, bool)> = if crate::config::rooms_enabled() {
+        let by_token = |t: &str| crate::room::lookup_token(t);
+        headers
+            .get(crate::room::TOKEN_HEADER)
+            .and_then(|v| v.to_str().ok())
+            .and_then(by_token)
+            .or_else(|| q.0.get("token").and_then(|t| by_token(t)))
+            .or_else(|| headers
+                .get("sec-websocket-protocol")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.split(',').next().map(str::trim))
+                .filter(|v| !v.is_empty())
+                .and_then(by_token))
+    } else { None };
     // Clients never legitimately send anything beyond ping/pong/close
     // on this socket, so cap inbound frames hard. Axum's default is
     // 64 MiB which is a memory-exhaustion DoS vector.
     ws.max_message_size(4 * 1024)
         .max_frame_size(4 * 1024)
-        .on_upgrade(move |socket| handle_socket(socket, rx, sim, resync_request, transport_stats))
+        .on_upgrade(move |socket| handle_socket(socket, rx, sim, resync_request, transport_stats, filter_for))
 }
 
 pub async fn admin_reset_world_handler(
@@ -345,10 +362,15 @@ pub async fn og_handler(State(s): State<AppState>) -> Result<impl IntoResponse, 
     ))
 }
 
-pub async fn snapshot_handler(State(s): State<AppState>) -> Result<impl IntoResponse, StatusCode> {
+pub async fn snapshot_handler(State(s): State<AppState>, headers: axum::http::HeaderMap) -> Result<impl IntoResponse, StatusCode> {
     let cached = s.latest_full.read().ok().and_then(|g| g.clone());
+    let filtered: Option<Bytes> = if crate::config::rooms_enabled() {
+        let who = headers.get(crate::room::TOKEN_HEADER).and_then(|v| v.to_str().ok()).and_then(crate::room::lookup_token);
+        cached.as_ref().and_then(|arc| who.map(|(player, is_host)| Bytes::from(crate::transport::filter_frame_for_player(arc.as_ref(), &player, is_host, true))))
+    } else { None };
+    let cached = filtered.or_else(|| cached.map(|arc| Bytes::copy_from_slice(arc.as_ref())));
     match cached {
-        Some(arc) => Ok((
+        Some(bytes) => Ok((
             [
                 (
                     axum::http::header::CONTENT_TYPE,
@@ -359,7 +381,7 @@ pub async fn snapshot_handler(State(s): State<AppState>) -> Result<impl IntoResp
                     "public, max-age=2, s-maxage=2".to_string(),
                 ),
             ],
-            arc,
+            bytes,
         )),
         None => Err(StatusCode::SERVICE_UNAVAILABLE),
     }
@@ -883,6 +905,7 @@ async fn handle_socket(
     _sim: SharedSim,
     resync_request: crate::ResyncRequest,
     transport_stats: SharedTransportStats,
+    filter_for: Option<(String, bool)>,
 ) {
     const IDLE_PING_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
     const IDLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5 * 60);
@@ -900,7 +923,11 @@ async fn handle_socket(
             result = rx.recv() => {
                 match result {
                     Ok(msg) => {
-                        if socket.send(Message::Binary(msg)).await.is_err() { break; }
+                        let out: Bytes = match &filter_for {
+                            Some((player, is_host)) => Bytes::from(crate::transport::filter_frame_for_player(&msg, player, *is_host, true)),
+                            None => msg,
+                        };
+                        if socket.send(Message::Binary(out)).await.is_err() { break; }
                         transport_stats.record_sent();
                     }
                     Err(broadcast::error::RecvError::Lagged(skipped)) => {
