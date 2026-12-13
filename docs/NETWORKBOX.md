@@ -481,3 +481,16 @@ Checks for slice 14: server transport tests 6 passed, with 2 new
 filter tests. The type check passed. Web fog and sky mark tests
 passed. The app bundle build passed. No browser code rebuild was
 needed. No sim rule changed.
+
+## Closed-panel map check (slice 15)
+
+The headless browser run built a satellite uplink, closed the
+panel, and took a map screenshot. The world was in clear weather.
+No rain was seen. The shot shows the full world map at far zoom
+with the intro hint box. The fog squares are too small to judge
+at this zoom by eye. The rain ring shrink and the three shade
+fog look still need a close zoom shot in world rain. Use the
+close zoom in game and set world rain by play, then look again.
+The automated checks prove the data path. The look itself is
+not proved by this shot. Checks: fog canvas found, sky mark and
+ring found, no page errors.
