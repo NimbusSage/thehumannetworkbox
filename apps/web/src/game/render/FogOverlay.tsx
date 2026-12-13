@@ -20,22 +20,31 @@ function ownCompanyId(world: WorldState): string | null {
   return mine?.id ?? null
 }
 
-function buildMask(seen: { x: number; y: number; r: number }[], width: number, height: number): Uint8Array {
-  const mask = new Uint8Array(width * height).fill(1)
-  for (const s of seen) {
-    const r = Math.max(0, Math.floor(s.r))
-    const x0 = Math.max(0, Math.floor(s.x / CELL) - Math.ceil(r / CELL) - PAD)
-    const x1 = Math.min(width - 1, Math.ceil(s.x / CELL) + Math.ceil(r / CELL) + PAD)
-    const y0 = Math.max(0, Math.floor(s.y / CELL) - Math.ceil(r / CELL) - PAD)
-    const y1 = Math.min(height - 1, Math.ceil(s.y / CELL) + Math.ceil(r / CELL) + PAD)
-    for (let cy = y0; cy <= y1; cy++) {
-      for (let cx = x0; cx <= x1; cx++) {
-        const dx = cx * CELL + CELL / 2 - s.x
-        const dy = cy * CELL + CELL / 2 - s.y
-        if (dx * dx + dy * dy <= r * r) mask[cy * width + cx] = 0
+function buildMask(
+  seen: { x: number; y: number; r: number }[],
+  explored: { x: number; y: number; r: number }[],
+  width: number,
+  height: number,
+): Uint8Array {
+  const mask = new Uint8Array(width * height).fill(2)
+  const fill = (list: { x: number; y: number; r: number }[], value: number) => {
+    for (const s of list) {
+      const r = Math.max(0, Math.floor(s.r))
+      const x0 = Math.max(0, Math.floor(s.x / CELL) - Math.ceil(r / CELL) - PAD)
+      const x1 = Math.min(width - 1, Math.ceil(s.x / CELL) + Math.ceil(r / CELL) + PAD)
+      const y0 = Math.max(0, Math.floor(s.y / CELL) - Math.ceil(r / CELL) - PAD)
+      const y1 = Math.min(height - 1, Math.ceil(s.y / CELL) + Math.ceil(r / CELL) + PAD)
+      for (let cy = y0; cy <= y1; cy++) {
+        for (let cx = x0; cx <= x1; cx++) {
+          const dx = cx * CELL + CELL / 2 - s.x
+          const dy = cy * CELL + CELL / 2 - s.y
+          if (dx * dx + dy * dy <= r * r) mask[cy * width + cx] = value
+        }
       }
     }
   }
+  fill(explored, 1)
+  fill(seen, 0)
   return mask
 }
 
@@ -52,16 +61,18 @@ export function FogOverlay({ world, cameraRef, viewport }: Props) {
       if (canvas && view.w > 0 && view.h > 0) {
         const mineId = ownCompanyId(w)
         const seenAll = w.network_companies?.seen ?? []
+        const exploredAll = w.network_companies?.explored ?? []
         const seen = mineId ? seenAll.filter((s) => s.company_id === mineId) : []
+        const explored = mineId ? exploredAll.filter((s) => s.company_id === mineId) : []
         const width = Math.ceil(w.grid.width / CELL)
         const height = Math.ceil(w.grid.height / CELL)
-        if (seen.length === 0 || width <= 0 || height <= 0) {
+        if ((seen.length === 0 && explored.length === 0) || width <= 0 || height <= 0) {
           canvas.style.display = 'none'
         } else {
           canvas.style.display = ''
           if (canvas.width !== view.w) canvas.width = view.w
           if (canvas.height !== view.h) canvas.height = view.h
-          const mask = buildMask(seen, width, height)
+          const mask = buildMask(seen, explored, width, height)
           const off = document.createElement('canvas')
           off.width = width
           off.height = height
@@ -69,12 +80,19 @@ export function FogOverlay({ world, cameraRef, viewport }: Props) {
           if (octx) {
             const img = octx.createImageData(width, height)
             for (let i = 0; i < width * height; i++) {
-              if (mask[i] === 1) {
+              const v = mask[i]
+              if (v === 2) {
                 const p = i * 4
                 img.data[p] = 8
                 img.data[p + 1] = 10
                 img.data[p + 2] = 16
-                img.data[p + 3] = 150
+                img.data[p + 3] = 168
+              } else if (v === 1) {
+                const p = i * 4
+                img.data[p] = 8
+                img.data[p + 1] = 10
+                img.data[p + 2] = 16
+                img.data[p + 3] = 84
               }
             }
             octx.putImageData(img, 0, 0)

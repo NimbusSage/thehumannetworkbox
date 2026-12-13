@@ -454,3 +454,14 @@ with no page errors.
 Still not built, told plain: no hill block, no per tile weather,
 no jam act, no true per-player server fog, and no scout sight.
 Delay is a modelled number. Commands do not arrive late.
+
+## Remembered ground (slice 13)
+
+Ground you once saw stays lightly dark after the site dies or
+rain cuts its reach. Ground you never saw stays fully dark.
+Ground in reach now is clear. The sim adds each tick's seen
+circles to a remembered list. A circle is stored once per
+company, centre, and radius. Old saves load with no remembered
+list. The first tick fills it. No game rule reads this list.
+It is a display layer only, like slice 12 fog. It is sent as a
+plain list for now. A packed bit form is a later slice.

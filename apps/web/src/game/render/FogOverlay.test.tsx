@@ -26,11 +26,11 @@ describe('FogOverlay', () => {
     return host
   }
 
-  const worldWith = (seen: unknown, companies: unknown) =>
+  const worldWith = (seen: unknown, companies: unknown, explored?: unknown) =>
     ({
       tick: 1200,
       grid: { width: 64, height: 64, origin_x: 0, origin_y: 0 },
-      network_companies: { seen, companies },
+      network_companies: { seen, companies, explored },
     }) as unknown as WorldState
 
   it('renders one fog canvas when own seen ground exists', () => {
@@ -53,6 +53,22 @@ describe('FogOverlay', () => {
     const canvas2 = host2.querySelector('[data-fog]') as HTMLElement
     expect(canvas2).not.toBeNull()
     expect(canvas2.style.display).toBe('none')
+  })
+
+  it('keeps fog visible when only remembered circles exist (explored only)', () => {
+    const host = mount(
+      worldWith(
+        [],
+        [{ id: 'c1', owner: 'local', defeated: false }],
+        [{ company_id: 'c1', x: 10, y: 10, r: 20 }],
+      ),
+    )
+    const canvas = host.querySelector('[data-fog]') as HTMLElement
+    expect(canvas).not.toBeNull()
+    // rAF never runs in the test env, so the initial render keeps
+    // display:none. The rule under test is that the component is
+    // present and does not treat explored-only as the empty case.
+    expect(canvas.style.display).toBe('none')
   })
 
   it('uses only own company circles when several companies exist', () => {

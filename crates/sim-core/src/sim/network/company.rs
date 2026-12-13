@@ -298,6 +298,14 @@ pub struct CompanyState {
     /// layer draws no fog until the next tick fills it.
     #[serde(default)]
     pub seen_circles: Vec<SeenCircle>,
+    /// Remembered ground (slice 13): every company seen circle
+    /// ever, one entry per distinct centre and radius. Grows by
+    /// at most one entry per site per network tick and skips
+    /// circles it already holds, so it stays short in practice.
+    /// Old saves load with none. Phase 1 of fog (findings F-Q1).
+    /// TODO slice 15: compressed bitsets on the wire. Phase 2.
+    #[serde(default)]
+    pub explored_circles: Vec<SeenCircle>,
     /// True when a player has claimed the admin role. Admin god tools
     /// need this plus the per-session token checked by the host app.
     pub admin_enabled: bool,
@@ -502,6 +510,9 @@ pub fn company_json(state: &CompanyState) -> serde_json::Value {
             "ground_x": s.ground_x, "ground_y": s.ground_y,
         })).collect::<Vec<_>>(),
         "seen": state.seen_circles.iter().map(|s| serde_json::json!({
+            "company_id": s.company_id, "x": s.x, "y": s.y, "r": s.radius,
+        })).collect::<Vec<_>>(),
+        "explored": state.explored_circles.iter().map(|s| serde_json::json!({
             "company_id": s.company_id, "x": s.x, "y": s.y, "r": s.radius,
         })).collect::<Vec<_>>(),
     })

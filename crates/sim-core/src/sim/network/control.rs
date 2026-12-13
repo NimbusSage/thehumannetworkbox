@@ -1056,6 +1056,27 @@ impl Simulation {
                 }
             }
             self.network.seen_circles = circles;
+            // Slice 13: remembered ground. Append any circle this
+            // tick that no earlier tick has recorded for that
+            // company, so ground stays explored after a site dies
+            // or rain shrinks its reach. A radius-60 circle now
+            // covered by a radius-30 circle stays both in the list.
+            // TODO slice 15: compressed bitsets on the wire. Phase 2.
+            {
+                let fresh: Vec<crate::sim::network::SeenCircle> = self
+                    .network
+                    .seen_circles
+                    .iter()
+                    .filter(|c| {
+                        !self.network.explored_circles.iter().any(|e| {
+                            e.company_id == c.company_id && e.x == c.x && e.y == c.y
+                                && e.radius == c.radius
+                        })
+                    })
+                    .cloned()
+                    .collect();
+                self.network.explored_circles.extend(fresh);
+            }
         }
         // Town residents and used bandwidth.
         let mut connected = vec![0u64; n];
@@ -1981,7 +2002,39 @@ mod tests {
             .filter(|s| s.company_id == id && s.radius == 6)
             .map(|s| s.x)
             .collect();
-        assert_eq!(rain_towns, vec![gx + 20], "only the near town stays seen in rain");
+                assert_eq!(rain_towns, vec![gx + 20], "only the near town stays seen in rain");
+        // Slice 13: remembered ground. The clear tick recorded a
+        // reach-60 circle and both town patches. The rain tick
+        // added a reach-30 circle and the near town again (same
+        // values, so no second copy). The far town circle from
+        // clear weather is still remembered after rain cuts it.
+        assert_eq!(
+            sim.network
+                .explored_circles
+                .iter()
+                .filter(|s| s.company_id == id && s.radius == 60)
+                .count(),
+            1,
+            "clear reach remembered after rain"
+        );
+        assert_eq!(
+            sim.network
+                .explored_circles
+                .iter()
+                .filter(|s| s.company_id == id && s.radius == 30)
+                .count(),
+            1,
+            "rain reach remembered too"
+        );
+        let remembered_towns: Vec<i32> = sim
+            .network
+            .explored_circles
+            .iter()
+            .filter(|s| s.company_id == id && s.radius == 6)
+            .map(|s| s.x)
+            .collect();
+        assert!(remembered_towns.contains(&(gx + 20)));
+        assert!(remembered_towns.contains(&(gx + 45)), "far town stays remembered in rain");
 
         // Radio towers keep full reach in rain. Range 26, town 20 away.
         let mut sim2 = Simulation::new(7);
