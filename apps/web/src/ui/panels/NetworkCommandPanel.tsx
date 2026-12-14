@@ -235,6 +235,31 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
     setStatus(ok ? 'Infrastructure upgraded: every site reaches a little further.' : 'Could not upgrade: the next level needs more credits.')
   }
 
+  const order = async (kind: 'move' | 'scout' | 'guard' | 'stop') => {
+    if (!mine) return
+    const fallback = homeTown ? { x: homeTown.center[0], y: homeTown.center[1] } : center()
+    const px = Number.parseInt(buildX, 10)
+    const py = Number.parseInt(buildY, 10)
+    const at = {
+      x: Number.isFinite(px) ? px : fallback.x,
+      y: Number.isFinite(py) ? py : fallback.y,
+    }
+    const ok = await sendSandboxCommand({
+      cmd: 'direct_order',
+      company: mine.id,
+      player: PLAYER,
+      kind,
+      x: at.x,
+      y: at.y,
+      radius: 24,
+    })
+    setStatus(
+      ok
+        ? `Order sent: ${kind} near ${at.x}, ${at.y}.`
+        : 'No one of yours was in range for that order.',
+    )
+  }
+
   const say = async () => {
     const text = chatText.trim()
     if (!text) return
@@ -559,24 +584,19 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
                 {o.label}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={async () => {
-                const c = center()
-                const ok = await sendSandboxCommand({
-                  cmd: 'direct_order',
-                  company: mine.id,
-                  player: PLAYER,
-                  kind: 'stop',
-                  x: c.x,
-                  y: c.y,
-                  radius: 24,
-                })
-                setStatus(ok ? 'Holding position.' : 'No one to hold.')
-              }}
-            >
-              Hold position
-            </button>
+            <span>People near x/y:</span>
+            {(
+              [
+                ['move', 'Move here'],
+                ['scout', 'Scout here'],
+                ['guard', 'Guard here'],
+                ['stop', 'Hold'],
+              ] as const
+            ).map(([kind, label]) => (
+              <button key={kind} type="button" onClick={() => order(kind)}>
+                {label}
+              </button>
+            ))}
           </div>
           <div className="network-row">
             <select value={buildKind} onChange={(e) => setBuildKind(e.target.value)}>
@@ -818,25 +838,27 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
       ) : (
         <>
           <p>Pick an organisation and found it near your people. Your network grows from there, one reach at a time.</p>
-          <div className="network-row">
-            <select value={aiKind} onChange={(e) => setAiKind(e.target.value)}>
-              {(net.kinds ?? []).map((k) => (
-                <option key={k.slug} value={k.slug} disabled={k.taken}>
-                  {k.label}
-                  {k.taken ? ' (taken)' : ''}
-                </option>
-              ))}
-            </select>
-            <input
-              value={aiName}
-              onChange={(e) => setAiName(e.target.value)}
-              placeholder="AI name"
-              maxLength={40}
-            />
-            <button type="button" onClick={addAi}>
-              Add AI company
-            </button>
-          </div>
+          {!isRoomMember && (
+            <div className="network-row">
+              <select value={aiKind} onChange={(e) => setAiKind(e.target.value)}>
+                {(net.kinds ?? []).map((k) => (
+                  <option key={k.slug} value={k.slug} disabled={k.taken}>
+                    {k.label}
+                    {k.taken ? ' (taken)' : ''}
+                  </option>
+                ))}
+              </select>
+              <input
+                value={aiName}
+                onChange={(e) => setAiName(e.target.value)}
+                placeholder="AI name"
+                maxLength={40}
+              />
+              <button type="button" onClick={addAi}>
+                Add AI company
+              </button>
+            </div>
+          )}
           <div className="network-kinds">
             {(net.kinds ?? []).map((k) => (
               <label key={k.slug} className={k.taken ? 'taken' : ''}>
