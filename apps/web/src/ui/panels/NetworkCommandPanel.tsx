@@ -280,8 +280,11 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
 
   const others = (net?.companies ?? []).filter((c) => mine && c.id !== mine.id)
   const homeTown = mine ? world?.towns?.find((t) => t.lineage_id === mine.lineage) : undefined
+  const networkKinds = new Set((net?.buildings ?? []).map((b) => b.slug))
   const mySites = mine
-    ? (world?.network_sites ?? []).filter((s) => s.company_id === mine.id && s.damage < 1)
+    ? (world?.network_sites ?? []).filter(
+        (s) => s.company_id === mine.id && s.damage < 1 && networkKinds.has(s.kind),
+      )
     : []
   const chatEnd = useRef<HTMLUListElement | null>(null)
   const chatCount = net?.chat?.length ?? 0
