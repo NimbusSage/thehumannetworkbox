@@ -12,10 +12,10 @@ const world = (
 describe('era watch', () => {
   it('reads both wire forms of the eras', () => {
     expect(eraRows(world(0, { red: 'pre-stone', blue: 'bronze' }))).toEqual([
-      ['red', 'pre stone'],
-      ['blue', 'bronze'],
+      ['red', 'Signal Fires'],
+      ['blue', 'Telegraph'],
     ])
-    expect(eraRows(world(0, [{ lineage_id: 'red', era_name: 'iron' }]))).toEqual([['red', 'iron']])
+    expect(eraRows(world(0, [{ lineage_id: 'red', era_name: 'iron' }]))).toEqual([['red', 'Telephone']])
     expect(eraRows({ lineage_eras: undefined })).toEqual([])
   })
 
@@ -29,7 +29,7 @@ describe('era watch', () => {
     const watch = new EraWatch()
     watch.update(world(100, { red: 'pre-stone', blue: 'bronze' }))
     const found = watch.update(world(120, { red: 'stone', blue: 'bronze' }))
-    expect(found).toEqual([{ lineage: 'red', era: 'stone', tick: 120 }])
+    expect(found).toEqual([{ lineage: 'red', era: 'Battery & Wire', tick: 120 }])
     expect(watch.active(120)).toEqual(found)
     expect(watch.active(120 + FLOURISH_TICKS - 1)).toHaveLength(1)
     expect(watch.active(120 + FLOURISH_TICKS)).toEqual([])

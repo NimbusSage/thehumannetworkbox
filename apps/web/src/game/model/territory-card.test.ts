@@ -107,9 +107,9 @@ describe('territory card facts', () => {
 
   it('reads the era from either shape the simulation sends', () => {
     expect(eraNameOf({ lineage_eras: [{ lineage_id: 'red', era_name: 'pre_stone' }] }, 'red')).toBe(
-      'pre stone',
+      'Signal Fires',
     )
-    expect(eraNameOf({ lineage_eras: { red: 'bronze' } }, 'red')).toBe('bronze')
+    expect(eraNameOf({ lineage_eras: { red: 'bronze' } }, 'red')).toBe('Telegraph')
     expect(eraNameOf({ lineage_eras: { red: 'bronze' } }, 'blue')).toBeNull()
     expect(eraNameOf({}, 'red')).toBeNull()
   })

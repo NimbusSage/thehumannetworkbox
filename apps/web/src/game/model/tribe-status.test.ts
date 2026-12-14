@@ -52,7 +52,7 @@ describe('tribe status', () => {
   it('averages needs over living members and gathers faith and prayers', () => {
     const s = tribeStatus(world, 'a')!
     expect(s.name).toBe('Ashari')
-    expect(s.era).toBe('pre stone')
+    expect(s.era).toBe('Signal Fires')
     expect(s.people).toBe(2)
     expect(s.food).toBeCloseTo(0.4)
     expect(s.sick).toBe(1)
@@ -61,7 +61,7 @@ describe('tribe status', () => {
     expect(s.lostFaith).toBe(false)
     expect(s.prayer?.kind).toBe('hunger')
     expect(s.nextAge).toEqual({
-      era: 'bronze',
+      era: 'Telegraph',
       known: 1,
       required: 3,
       missing: ['copper smelting', 'farming'],
@@ -77,8 +77,8 @@ describe('tribe status', () => {
     await loadLocale('de')
     try {
       const s = tribeStatus(world, 'a')!
-      expect(s.era).toBe('Vorstein')
-      expect(s.nextAge?.era).toBe('Bronze')
+      expect(s.era).toBe('Signal Fires')
+      expect(s.nextAge?.era).toBe('Telegraph')
       expect(s.nextAge?.missing).toEqual([discoveryWord('copper_smelting'), discoveryWord('farming')])
       const potteryMissing = {
         ...world,

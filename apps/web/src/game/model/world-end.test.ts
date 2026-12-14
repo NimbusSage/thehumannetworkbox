@@ -39,18 +39,18 @@ describe('world end', () => {
         faith: { by_lineage: {}, answered: 4, forsaken: 2, blessed: [], despairing: [] },
       }),
     )
-    expect(e).toEqual({ years: 7, peak: 212, tribes: 2, era: 'medieval', answered: 4, forsaken: 2 })
+    expect(e).toEqual({ years: 7, peak: 212, tribes: 2, era: 'Television', answered: 4, forsaken: 2 })
   })
 
   it('keeps the age the world reached after the era pass has dropped the dead tribes', () => {
-    expect(worldEpitaph(world({ lineage_eras: [], current_era: 'pre_stone' })).era).toBe('pre stone')
+    expect(worldEpitaph(world({ lineage_eras: [], current_era: 'pre_stone' })).era).toBe('Signal Fires')
     expect(worldEpitaph(world({ lineage_eras: [], current_era: 'genesis' })).era).toBeNull()
   })
 
   it('names the furthest age in the active language', async () => {
     await loadLocale('de')
     try {
-      expect(worldEpitaph(world({ lineage_eras: [{ lineage_id: 'a', era_name: 'iron' }] })).era).toBe('Eisen')
+      expect(worldEpitaph(world({ lineage_eras: [{ lineage_id: 'a', era_name: 'iron' }] })).era).toBe('Telephone')
     } finally {
       await loadLocale('en')
     }

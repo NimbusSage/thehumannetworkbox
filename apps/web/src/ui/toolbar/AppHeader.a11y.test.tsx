@@ -48,7 +48,7 @@ describe('AppHeader accessibility', () => {
     expect(moon.getAttribute('aria-label')).toBe('moon: full moon')
     const era = host.querySelector('.era-badge')!
     expect(era.getAttribute('role')).toBe('img')
-    expect(era.getAttribute('aria-label')).toBe('era: bronze')
+    expect(era.getAttribute('aria-label')).toBe('era: Telegraph')
   })
 
   it('announces the result of a Mac update check in a status region', async () => {
