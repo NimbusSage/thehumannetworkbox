@@ -12,6 +12,8 @@ export interface DesktopSettings {
   startMinimized: boolean
   pauseWhenHidden: boolean
   allowFriends: boolean
+  /** A hosted room to join ("CODE@host:port"), or null for local play. */
+  joinRoom: string | null
 }
 
 export interface SimStatus {

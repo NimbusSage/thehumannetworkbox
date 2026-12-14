@@ -11,7 +11,7 @@ import type { Session } from "electron";
  * remote origin (and its failure is not fatal). The loopback forms are the
  * ones `apps/web/src/shared/config.ts` accepts for an `?api=` override.
  */
-export function rendererContentSecurityPolicy(): string {
+export function rendererContentSecurityPolicy(extraOrigins: string[] = []): string {
   return [
     "default-src 'self'",
     "script-src 'self' 'wasm-unsafe-eval'",
@@ -27,6 +27,8 @@ export function rendererContentSecurityPolicy(): string {
       "ws://localhost:*",
       "http://[::1]:*",
       "ws://[::1]:*",
+      // A joined room's host (see join-room.ts), never anything wider.
+      ...extraOrigins,
       "https://*.posthog.com",
     ].join(" "),
     "worker-src 'self'",
@@ -43,12 +45,15 @@ export function rendererContentSecurityPolicy(): string {
  * non-document response, so no URL filter is needed (and a filter would have
  * to get the file:// match-pattern semantics right).
  */
-export function installRendererCsp(session: Pick<Session, "webRequest">): void {
+export function installRendererCsp(
+  session: Pick<Session, "webRequest">,
+  extraOrigins: () => string[] = () => [],
+): void {
   session.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
         ...details.responseHeaders,
-        "Content-Security-Policy": [rendererContentSecurityPolicy()],
+        "Content-Security-Policy": [rendererContentSecurityPolicy(extraOrigins())],
       },
     });
   });

@@ -163,6 +163,8 @@
     "pauseWhenHiddenDesc": "Pencere simge durumuna küçültülmüşken çizmeyi durdur. CPU tasarrufu sağlar.",
     "allowFriends": "Ağımdaki arkadaşlara izin ver",
     "allowFriendsDesc": "Oyunu ağınıza bağlar ve oda özelliğini açar; böylece diğer makineler oda bağlantısıyla katılabilir. Kapalıyken bu bilgisayarda özel kalır.",
+    "joinRoom": "Bir odaya katıl",
+    "joinRoomDesc": "Başka yerde barındırılan bir dünyayı oynamak için oda bağlantısı (veya kod@host:port) yapıştır. Yeniden başlatmadan sonra etkin olur. Bu bilgisayarın kendi dünyasını oynamak için boş bırak.",
     "saveFolder": "Kayıt klasörü",
     "defaultFolder": "varsayılan (uygulama veri klasörü)",
     "defaultFolderLabel": "varsayılan uygulama veri klasörü",

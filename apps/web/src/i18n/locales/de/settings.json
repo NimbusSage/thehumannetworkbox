@@ -163,6 +163,8 @@
     "pauseWhenHiddenDesc": "Hört auf zu zeichnen, während das Fenster minimiert ist. Spart CPU.",
     "allowFriends": "Freunde im Netzwerk zulassen",
     "allowFriendsDesc": "Bindet das Spiel an dein Netzwerk und aktiviert Räume, damit andere Rechner über einen Raumlink beitreten können. Aus bleibt es privat auf diesem Rechner.",
+    "joinRoom": "Einem Raum beitreten",
+    "joinRoomDesc": "Füge einen Raumlink ein (oder code@host:port), um eine anderswo gehostete Welt zu spielen. Wird nach einem Neustart wirksam. Leer lassen, um die eigene Welt dieses Rechners zu spielen.",
     "saveFolder": "Speicherordner",
     "defaultFolder": "Standard (App-Datenordner)",
     "defaultFolderLabel": "der Standard-App-Datenordner",

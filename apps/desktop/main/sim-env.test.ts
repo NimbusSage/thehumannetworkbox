@@ -22,6 +22,7 @@ function settings(overrides: Partial<Settings> = {}): Settings {
     startMinimized: false,
     pauseWhenHidden: true,
     allowFriends: false,
+    joinRoom: null,
     locale: null,
   }
   return { ...defaults, ...overrides }

@@ -31,6 +31,7 @@ import { appIconPath } from "./app-icon";
 import { redactUrlForDisplay } from "./redact-url";
 import { loadRenderer } from "./renderer-load";
 import { installRendererCsp } from "./renderer-csp";
+import { joinOrigins, joinQuery, parseJoinLink } from "./join-room";
 import { restartFailurePrompt } from "./restart-recovery";
 import {
   deferErrorDialog,
@@ -383,6 +384,7 @@ async function createWindow(): Promise<void> {
           desktop: "1",
           api: `127.0.0.1:${sim.port}`,
           token: sim.commandToken,
+          ...joinQuery(settings.joinRoom),
         });
       } catch (error) {
         if (activeSim()?.port === sim.port) {
@@ -980,7 +982,13 @@ async function boot(): Promise<void> {
   teeConsoleToLog(console, path.join(app.getPath("logs"), "main.log"));
   // Before any renderer load: the file:// page gets a CSP so injected script
   // cannot reach the network or the preload bridge.
-  installRendererCsp(session.defaultSession);
+  installRendererCsp(session.defaultSession, () => {
+    try {
+      return joinOrigins(parseJoinLink(loadSettings().joinRoom)?.host);
+    } catch {
+      return [];
+    }
+  });
   registerIpc(ipcMain, () => mainWindow);
   registerAppIpcHandlers();
   try {

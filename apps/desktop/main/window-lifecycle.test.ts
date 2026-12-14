@@ -47,6 +47,7 @@ test('replacing a window retains the new window and routes old events to their o
     require: (id: string) => {
       if (id === 'electron') return { app, BrowserWindow: FakeWindow, Menu: { setApplicationMenu() {}, buildFromTemplate: () => ({}) } }
       if (id === './startup-lifecycle') return { startWhenReady: () => {} }
+      if (id === './join-room') return { joinQuery: () => ({}), joinOrigins: () => [], parseJoinLink: () => null }
       if (id === './settings') return { loadSettings: () => ({}) }
       if (id === './sim-process') return { startSim: async () => ({ port: 8000 }) }
       if (id === 'node:fs') return { readFileSync: () => { throw new Error('no saved bounds') } }
@@ -107,6 +108,7 @@ test('a renderer that fails to load does not carry the command token in its erro
     require: (id: string) => {
       if (id === 'electron') return { app, BrowserWindow: FakeWindow, Menu: { setApplicationMenu() {}, buildFromTemplate: () => ({}) } }
       if (id === './startup-lifecycle') return { startWhenReady: () => {} }
+      if (id === './join-room') return { joinQuery: () => ({}), joinOrigins: () => [], parseJoinLink: () => null }
       if (id === './settings') return { loadSettings: () => ({}) }
       if (id === './sim-process') return { startSim: async () => ({ port: 8000 }) }
       if (id === 'node:fs') return { readFileSync: () => { throw new Error('no saved bounds') } }
@@ -180,6 +182,7 @@ test('the failed-load log line and boot page never show the command token', asyn
         }
       }
       if (id === './startup-lifecycle') return { startWhenReady: () => {} }
+      if (id === './join-room') return { joinQuery: () => ({}), joinOrigins: () => [], parseJoinLink: () => null }
       if (id === './settings') return { loadSettings: () => ({}) }
       if (id === './sim-process') return { startSim: async () => ({ port: 8000, commandToken: 'SECRET-TOKEN' }) }
       if (id === 'node:fs') return { readFileSync: () => { throw new Error('no saved bounds') } }

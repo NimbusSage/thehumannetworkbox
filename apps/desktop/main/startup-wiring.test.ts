@@ -138,6 +138,7 @@ function loadIndex(options: {
       }
       if (id === "./ipc") return { registerIpc() {} };
       if (id === "./renderer-load") return { loadRenderer };
+      if (id === "./join-room") return { joinQuery: () => ({}), joinOrigins: () => [], parseJoinLink: () => null }
       if (id === "./main-log") {
         return {
           teeConsoleToLog: (_console: unknown, file: string) => {

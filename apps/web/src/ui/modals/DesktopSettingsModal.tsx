@@ -1013,6 +1013,20 @@ export function DesktopSettingsModal({ onClose }: Props) {
                         label={t('settings.desktop.allowFriends')}
                       />
                     </SettingRow>
+                    <SettingRow
+                      title={t('settings.desktop.joinRoom')}
+                      desc={t('settings.desktop.joinRoomDesc')}
+                    >
+                      <input
+                        className="settings-input"
+                        value={settings.joinRoom ?? ''}
+                        placeholder="AB12CD@192.168.1.5:8000"
+                        spellCheck={false}
+                        onChange={(e) => update({ joinRoom: e.currentTarget.value })}
+                        disabled={busy}
+                        aria-label={t('settings.desktop.joinRoom')}
+                      />
+                    </SettingRow>
                   </Section>
                   <Section title={t('settings.desktop.saveFolder')}>
                     <code className="settings-path">

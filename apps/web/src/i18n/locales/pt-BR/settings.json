@@ -163,6 +163,8 @@
     "pauseWhenHiddenDesc": "Para de desenhar enquanto a janela está minimizada. Economiza CPU.",
     "allowFriends": "Permitir amigos na minha rede",
     "allowFriendsDesc": "Liga o jogo à sua rede e ativa salas, para outras máquinas entrarem com um link de sala. Desligado mantém tudo privado neste computador.",
+    "joinRoom": "Entrar numa sala",
+    "joinRoomDesc": "Cole um link de sala (ou código@host:porta) para jogar um mundo hospedado em outro lugar. Vale após reiniciar. Deixe vazio para jogar o mundo deste computador.",
     "saveFolder": "Pasta de salvamento",
     "defaultFolder": "padrão (pasta de dados do aplicativo)",
     "defaultFolderLabel": "a pasta padrão de dados do aplicativo",

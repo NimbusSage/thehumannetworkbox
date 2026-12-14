@@ -134,6 +134,10 @@ function loadSimProcess(child: FakeChild, onSpawn: () => void) {
                 timer.unref();
               }),
           };
+        case "./join-room":
+          return {
+            joinQuery: () => ({}),
+          };
         case "./sim-env":
           return {
             buildLocalSimEnv: () => ({}),

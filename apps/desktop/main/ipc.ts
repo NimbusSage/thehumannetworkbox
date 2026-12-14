@@ -24,6 +24,7 @@ import {
 import { wantsEmptyWorld, wantsHeadStartWorld } from "./sim-env";
 import { acquireDataRootLock, type DataRootLock } from "./data-lock";
 import { loadRenderer } from "./renderer-load";
+import { joinQuery } from "./join-room";
 import {
   RESTART_SIMULATION_OPERATION,
   runExclusiveDesktopOperation,
@@ -133,10 +134,19 @@ async function loadLocalRenderer(
   const win = getWindow();
   if (!win) return;
   const indexFile = path.join(__dirname, "..", "renderer", "index.html");
+  // A joined room points the renderer at its host. A settings read must not
+  // break the local renderer, so a failure just means local play.
+  let joined: Record<string, string> = {};
+  try {
+    joined = joinQuery(loadSettings().joinRoom);
+  } catch {
+    joined = {};
+  }
   await loadRenderer(win, indexFile, {
     desktop: "1",
     api: `127.0.0.1:${sim.port}`,
     token: sim.commandToken,
+    ...joined,
     ...extra,
   });
 }

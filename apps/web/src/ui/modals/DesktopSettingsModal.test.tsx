@@ -28,6 +28,7 @@ const SETTINGS: DesktopSettings = {
   startMinimized: false,
   pauseWhenHidden: true,
   allowFriends: false,
+  joinRoom: null,
 }
 
 function bridge(overrides: {

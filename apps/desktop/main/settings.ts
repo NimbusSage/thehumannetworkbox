@@ -6,6 +6,7 @@ import {
   initializeDataRootIdentity,
   requireOrUpgradeDataRootIdentity,
 } from "./world-safety";
+import { normalizeJoinLink } from "./join-room";
 
 type SimMode = "local";
 
@@ -21,6 +22,9 @@ export interface Settings {
   // Let other machines on the network join this one as a room (the bundled
   // simulation binds the network instead of loopback).
   allowFriends: boolean;
+  // A hosted world to join instead of playing this machine's own:
+  // "CODE@host:port", or null for local play.
+  joinRoom: string | null;
   // The language the game showed last, reported by the renderer (see
   // app:setLocale). Null until it has reported; the shell then uses the OS.
   locale: string | null;
@@ -36,6 +40,7 @@ const DEFAULT_SETTINGS: Settings = {
   startMinimized: false,
   pauseWhenHidden: true,
   allowFriends: false,
+  joinRoom: null,
   locale: null,
 };
 
@@ -129,6 +134,7 @@ export function normalizeSettings(input: unknown): Settings {
     startMinimized: booleanOr(input.startMinimized, DEFAULT_SETTINGS.startMinimized),
     pauseWhenHidden: booleanOr(input.pauseWhenHidden, DEFAULT_SETTINGS.pauseWhenHidden),
     allowFriends: booleanOr(input.allowFriends, DEFAULT_SETTINGS.allowFriends),
+    joinRoom: normalizeJoinLink(typeof input.joinRoom === "string" ? input.joinRoom : null),
     locale: typeof input.locale === "string" ? input.locale : null,
   };
 }

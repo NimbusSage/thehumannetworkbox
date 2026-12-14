@@ -133,6 +133,7 @@ function openFirstWindow(userData: string): {
         }
       }
       if (id === './startup-lifecycle') return { startWhenReady: () => {} }
+      if (id === './join-room') return { joinQuery: () => ({}), joinOrigins: () => [], parseJoinLink: () => null }
       if (id === './settings') return { loadSettings: () => ({}) }
       if (id === './sim-process') {
         return {

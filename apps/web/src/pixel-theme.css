@@ -731,6 +731,18 @@
   color: inherit;
   text-decoration: underline;
 }
+.settings-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  background: var(--px-inset);
+  border: 2px solid var(--px-ink);
+  box-shadow: var(--px-sunken-shadow);
+  color: var(--px-text);
+  font-family: inherit;
+  font-size: 11px;
+}
 .settings-path {
   display: block;
   padding: 7px 9px;

@@ -28,6 +28,7 @@ function loadIpc(userData: string): Record<string, (...args: unknown[]) => Promi
       if (id === './i18n') return require(path.join(__dirname, 'i18n'))
       if (id === './exclusive-operation') return require(path.join(__dirname, 'exclusive-operation'))
       if (id === './world-safety') return require(path.join(__dirname, 'world-safety'))
+      if (id === './join-room') return require(path.join(__dirname, 'join-room'))
       if (id === './sim-env') return require(path.join(__dirname, 'sim-env'))
       if (id === './renderer-load') return { loadRenderer: async () => {} }
       if (id === './data-lock') return { acquireDataRootLock: () => { throw new Error('no lock in test') } }
@@ -50,6 +51,7 @@ function loadIpc(userData: string): Record<string, (...args: unknown[]) => Promi
           require: (inner: string) => {
             if (inner === 'electron') return { app }
             if (inner === './world-safety') return require(path.join(__dirname, 'world-safety'))
+            if (inner === './join-room') return require(path.join(__dirname, 'join-room'))
             if (inner === 'node:fs') return fs
             if (inner === 'node:path') return path
             throw new Error(`unexpected require in settings: ${inner}`)

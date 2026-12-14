@@ -37,6 +37,7 @@ function loadMain(
       if (id === './exclusive-operation') return require(path.join(__dirname, 'exclusive-operation'))
       if (id === './world-safety') return require(path.join(__dirname, 'world-safety'))
       if (id === './sim-env') return require(path.join(__dirname, 'sim-env'))
+      if (id === './join-room') return require(path.join(__dirname, 'join-room'))
       if (id === './settings') return loadMain('settings.js', userData)
       const stub = extra(id)
       if (stub !== undefined) return stub

@@ -163,6 +163,8 @@
     "pauseWhenHiddenDesc": "Arrête le dessin pendant que la fenêtre est réduite. Économise le CPU.",
     "allowFriends": "Autoriser les amis sur mon réseau",
     "allowFriendsDesc": "Lie le jeu à votre réseau et active les salons, pour que d’autres machines puissent rejoindre avec un lien de salon. Désactivé le garde privé sur cet ordinateur.",
+    "joinRoom": "Rejoindre un salon",
+    "joinRoomDesc": "Collez un lien de salon (ou code@hôte:port) pour jouer un monde hébergé ailleurs. Prend effet après un redémarrage. Laissez vide pour jouer le monde de cet ordinateur.",
     "saveFolder": "Dossier de sauvegarde",
     "defaultFolder": "par défaut (dossier de données de l'application)",
     "defaultFolderLabel": "le dossier de données de l'application par défaut",

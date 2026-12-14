@@ -163,6 +163,8 @@
     "pauseWhenHiddenDesc": "Smette di disegnare mentre la finestra è ridotta a icona. Riduce l'uso di CPU.",
     "allowFriends": "Consenti amici sulla mia rete",
     "allowFriendsDesc": "Collega il gioco alla tua rete e attiva le stanze, così altre macchine possono unirsi con un link stanza. Disattivato resta privato su questo computer.",
+    "joinRoom": "Unisciti a una stanza",
+    "joinRoomDesc": "Incolla un link stanza (o codice@host:porta) per giocare un mondo ospitato altrove. Ha effetto dopo un riavvio. Lascia vuoto per giocare il mondo di questo computer.",
     "saveFolder": "Cartella di salvataggio",
     "defaultFolder": "predefinita (cartella dati dell'app)",
     "defaultFolderLabel": "la cartella dati predefinita dell'app",

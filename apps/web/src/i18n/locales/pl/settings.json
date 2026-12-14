@@ -163,6 +163,8 @@
     "pauseWhenHiddenDesc": "Przestaje rysować, gdy okno jest zminimalizowane. Oszczędza CPU.",
     "allowFriends": "Zezwól znajomym w mojej sieci",
     "allowFriendsDesc": "Wiąże grę z twoją siecią i włącza pokoje, aby inne maszyny mogły dołączyć przez link do pokoju. Wyłączone zostawia grę prywatną na tym komputerze.",
+    "joinRoom": "Dołącz do pokoju",
+    "joinRoomDesc": "Wklej link do pokoju (lub kod@host:port), aby grać w świat hostowany gdzie indziej. Zadziała po restarcie. Zostaw puste, aby grać we własny świat na tym komputerze.",
     "saveFolder": "Folder zapisu",
     "defaultFolder": "domyślny (folder danych aplikacji)",
     "defaultFolderLabel": "domyślny folder danych aplikacji",

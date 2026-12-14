@@ -163,6 +163,8 @@
     "pauseWhenHiddenDesc": "Stop drawing while the window is minimized. Saves CPU.",
     "allowFriends": "Allow friends on my network",
     "allowFriendsDesc": "Bind the game to your network and turn on rooms, so other machines can join with a room link. Off keeps it private to this computer.",
+    "joinRoom": "Join a room",
+    "joinRoomDesc": "Paste a room link (or code@host:port) to play a world hosted elsewhere. Takes effect after a restart. Leave empty to play this machine's own world.",
     "saveFolder": "Save folder",
     "defaultFolder": "default (app data folder)",
     "defaultFolderLabel": "the default app data folder",
