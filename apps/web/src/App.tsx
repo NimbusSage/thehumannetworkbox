@@ -169,6 +169,9 @@ function LiveApp() {
   // the player can join (or type the password) before a world is sent.
   const [networkPanelOpen, setNetworkPanelOpen] = useState(() => IS_ROOM_LINK && !readRoomSession())
   const [codexOpen, setCodexOpen] = useState(false)
+  // One-shot map picker: the next map click chooses a build spot for the network panel.
+  const [networkPick, setNetworkPick] = useState(false)
+  const [networkSpot, setNetworkSpot] = useState<{ x: number; y: number } | null>(null)
   const [desktopMode, setDesktopMode] = useState<SimMode | null>(desktop ? null : 'local')
   const [desktopPauseWhenHidden, setDesktopPauseWhenHidden] = useState(true)
   const [desktopRendererPaused, setDesktopRendererPaused] = useState(false)
@@ -559,6 +562,12 @@ function LiveApp() {
 
   const handleSandboxApply = useCallback(
     (wx: number, wy: number) => {
+      if (networkPick) {
+        setNetworkSpot({ x: wx, y: wy })
+        setNetworkPick(false)
+        setNetworkPanelOpen(true)
+        return
+      }
       if (!sandboxControlsEnabled || !armedTool) return
       useOpeningGuide.getState().noteAction()
       if (armedTool.id === 'follow') {
@@ -606,7 +615,7 @@ function LiveApp() {
       if (!armedTool.build) return
       void applyToolAt(armedTool, wx, wy, armedCount)
     },
-    [armedTool, armedCount, sandboxControlsEnabled, applyToolAt, sendCommand, setTemporarySandboxStatus],
+    [armedTool, armedCount, sandboxControlsEnabled, applyToolAt, sendCommand, setTemporarySandboxStatus, networkPick],
   )
 
   const handleUseToolAt = useCallback(
@@ -1020,8 +1029,8 @@ function LiveApp() {
                     world={world}
                     interp={interp}
                     rendererPaused={desktopRendererPaused || pauseForPhoneSheet}
-                    sandboxArmed={sandboxControlsEnabled && !!armedTool}
-                    sandboxLabel={armedTool?.label}
+                    sandboxArmed={sandboxControlsEnabled && (!!armedTool || networkPick)}
+                    sandboxLabel={networkPick ? 'Click a spot to build there' : armedTool?.label}
                     sandboxRadius={(() => {
                       const preview = armedTool?.build?.(0, 0, brush, armedCount)
                       return preview ? commandReach(preview) : 0
@@ -1117,6 +1126,11 @@ function LiveApp() {
         {networkPanelOpen && (
           <NetworkCommandPanel
             world={world}
+            pickedSpot={networkSpot}
+            onPickOnMap={() => {
+              setNetworkPanelOpen(false)
+              setNetworkPick(true)
+            }}
             onClose={() => setNetworkPanelOpen(false)}
             onOpenCodex={() => {
               setNetworkPanelOpen(false)

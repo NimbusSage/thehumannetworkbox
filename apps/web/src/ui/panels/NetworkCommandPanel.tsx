@@ -41,9 +41,18 @@ interface Props {
   world: WorldState | null
   onClose: () => void
   onOpenCodex?: () => void
+  /** A spot chosen on the map, if the player just picked one. */
+  pickedSpot?: { x: number; y: number } | null
+  onPickOnMap?: () => void
 }
 
-export function NetworkCommandPanel({ world, onClose, onOpenCodex }: Props) {
+export function NetworkCommandPanel({
+  world,
+  onClose,
+  onOpenCodex,
+  pickedSpot,
+  onPickOnMap,
+}: Props) {
   const [session] = useState<RoomSession | null>(() => readRoomSession())
   const PLAYER = session?.player ?? 'local'
   const isRoomMember = !!session && !session.host_role
@@ -122,6 +131,12 @@ export function NetworkCommandPanel({ world, onClose, onOpenCodex }: Props) {
   const [buildKind, setBuildKind] = useState('tower')
   const [buildX, setBuildX] = useState('')
   const [buildY, setBuildY] = useState('')
+  useEffect(() => {
+    if (pickedSpot) {
+      setBuildX(String(Math.round(pickedSpot.x)))
+      setBuildY(String(Math.round(pickedSpot.y)))
+    }
+  }, [pickedSpot])
   const [renameOpen, setRenameOpen] = useState(false)
   const [renameTo, setRenameTo] = useState('')
   const [chatText, setChatText] = useState('')
@@ -657,6 +672,11 @@ export function NetworkCommandPanel({ world, onClose, onOpenCodex }: Props) {
             <button type="button" onClick={build}>
               Build
             </button>
+            {onPickOnMap ? (
+              <button type="button" onClick={onPickOnMap}>
+                Pick on map
+              </button>
+            ) : null}
           </div>
           <p className="network-note">
             Your network grows from itself: a new site must reach from one of your own sites, or sit near your
