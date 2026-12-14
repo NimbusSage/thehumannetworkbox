@@ -40,9 +40,10 @@ const CIV_ORDERS: { slug: string; label: string }[] = [
 interface Props {
   world: WorldState | null
   onClose: () => void
+  onOpenCodex?: () => void
 }
 
-export function NetworkCommandPanel({ world, onClose }: Props) {
+export function NetworkCommandPanel({ world, onClose, onOpenCodex }: Props) {
   const [session] = useState<RoomSession | null>(() => readRoomSession())
   const PLAYER = session?.player ?? 'local'
   const isRoomMember = !!session && !session.host_role
@@ -395,6 +396,13 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
   return (
     <Modal open onClose={onClose} title="Network command" className="network-modal">
       {status ? <p className="network-status">{status}</p> : null}
+      {onOpenCodex ? (
+        <div className="network-row">
+          <button type="button" onClick={onOpenCodex}>
+            Field guide
+          </button>
+        </div>
+      ) : null}
 
       <hr className="network-hr" />
       <h4>Play with friends (room link)</h4>

@@ -21,6 +21,7 @@ import {
 import { SimulationDataProvider } from './simulation/SimulationDataProvider'
 import { SandboxToolbar } from './ui/toolbar/SandboxToolbar'
 import { NetworkCommandPanel } from './ui/panels/NetworkCommandPanel'
+import { CodexModal } from './ui/modals/CodexModal'
 import { nextBrush } from './ui/toolbar/dock-tabs'
 import { WorldToolSearch } from './ui/toolbar/WorldToolSearch'
 import {
@@ -167,6 +168,7 @@ function LiveApp() {
   // Opening a friend link before joining: show the room panel at once so
   // the player can join (or type the password) before a world is sent.
   const [networkPanelOpen, setNetworkPanelOpen] = useState(() => IS_ROOM_LINK && !readRoomSession())
+  const [codexOpen, setCodexOpen] = useState(false)
   const [desktopMode, setDesktopMode] = useState<SimMode | null>(desktop ? null : 'local')
   const [desktopPauseWhenHidden, setDesktopPauseWhenHidden] = useState(true)
   const [desktopRendererPaused, setDesktopRendererPaused] = useState(false)
@@ -1112,7 +1114,17 @@ function LiveApp() {
           />
         )}
 
-        {networkPanelOpen && <NetworkCommandPanel world={world} onClose={() => setNetworkPanelOpen(false)} />}
+        {networkPanelOpen && (
+          <NetworkCommandPanel
+            world={world}
+            onClose={() => setNetworkPanelOpen(false)}
+            onOpenCodex={() => {
+              setNetworkPanelOpen(false)
+              setCodexOpen(true)
+            }}
+          />
+        )}
+        {codexOpen && <CodexModal world={world} onClose={() => setCodexOpen(false)} />}
         {world && (
           <ModalRouter
             world={world}
