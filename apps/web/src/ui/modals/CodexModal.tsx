@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { WorldState } from '../../shared/types'
 import { Modal } from './Modal'
 import { KIND_BELIEF, KindEmblem } from '../brand/kind-emblem'
+import { t, type MessageKey } from '../../i18n'
 
 /**
  * The field guide: the world's organisations, bonds, infrastructure and the
@@ -13,9 +14,24 @@ const TABS = [
   ['orgs', 'Organisations'],
   ['bonds', 'Bonds'],
   ['infra', 'Infrastructure'],
+  ['cults', 'Signal cults'],
   ['rules', 'How to grow'],
 ] as const
 type Tab = (typeof TABS)[number][0]
+
+/** A religion kind's short name, in the player's language when known. */
+const CULT_KEYS: Record<string, MessageKey> = {
+  animism: 'model.words.religion.animism',
+  polytheism: 'model.words.religion.polytheism',
+  monotheism: 'model.words.religion.monotheism',
+  philosophical: 'model.words.religion.philosophical',
+  secular: 'model.words.religion.secular',
+}
+
+function cultWord(kind: string): string {
+  const key = CULT_KEYS[kind]
+  return key ? t(key) : kind.replace(/_/g, ' ')
+}
 
 export function CodexModal({ world, onClose }: { world: WorldState | null; onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('orgs')
@@ -99,6 +115,30 @@ export function CodexModal({ world, onClose }: { world: WorldState | null; onClo
             </li>
           ))}
         </ul>
+      ) : null}
+
+      {tab === 'cults' ? (
+        <>
+          <p className="network-note">
+            The people do not stop believing when the network arrives: they start believing in it.
+            Temples become consoles, prayers become signals, and the old pantheons collapse into a few
+            strange creeds. Answer a cult's signal and its devotion deepens; ignore it and it drifts.
+          </p>
+          {(world?.religions ?? []).length === 0 ? (
+            <p>No signal cults yet. They form on their own as tribes settle and wonder.</p>
+          ) : (
+            <ul className="network-log codex-cults">
+              {(world?.religions ?? []).map((r) => (
+                <li key={r.id}>
+                  <b>{r.name}</b>
+                  {r.kind ? ` · ${cultWord(r.kind)}` : ''}
+                  {typeof r.adherents === 'number' ? ` · ${r.adherents} devotees` : ''}
+                  {r.founder_lineage ? ` · first sung by ${r.founder_lineage}` : ''}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       ) : null}
 
       {tab === 'rules' ? (
