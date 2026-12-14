@@ -609,8 +609,8 @@ Review found real holes; this slice closes them.
   notification, manifest, splash text, desktop app name and every locale
   say the new name (short form NetworkBox).
 
-Keeping upstream work without hurting the fork is written down in
-`docs/UPSTREAM.md`.
+How to play and host is in `docs/PLAYING.md`. Keeping upstream work without
+hurting the fork is written down in `docs/UPSTREAM.md`.
 
 ## Entity fog from the server (slice 17)
 

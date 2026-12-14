@@ -46,7 +46,8 @@ highest trust. Play with friends by one room link:
 run the server with `THB_ROOMS=1 THB_SANDBOX=1`, make a room in the Network
 panel, and send the link. Hosts can tune pacing with
 `THB_NETWORK_TICK_EVERY` and allow open (passwordless) rooms with `THB_OPEN_ROOMS=1`.
-Keeping this fork in step with upstream is described in `docs/UPSTREAM.md`.
+How to play, host a room and tune pacing is in `docs/PLAYING.md`. Keeping this
+fork in step with upstream is described in `docs/UPSTREAM.md`.
 
 The whole simulation is Rust compiled to WebAssembly and runs on your device,
 with nothing to sign up for. Every thought, conversation and chronicle is
