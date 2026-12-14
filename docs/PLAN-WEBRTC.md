@@ -23,16 +23,16 @@ Done in `apps/web/src/simulation/webrtc/`:
 - [x] `bridge.ts`: `hostPeerRoom` mirrors the host simulation's frames to the
       guest and runs guest commands on it (request ids translated so each
       answer reaches the right caller); `guestPeerRoom` is the other end.
+- [x] Guest identity: the host tells the guest its player id and rewrites
+      `player` on its commands, like the hosted room's token rewrite.
 - [x] Tests with a fake `RTCPeerConnection`, a fake sim port and an in-memory
-      channel pair. 14 passing.
+      channel pair. 15 passing.
 
 Still to wire (next slice, needs a decision and a real two-machine test):
-- [ ] Player identity over the channel. The hosted room gives each player a
-      token and the server rewrites `player`; a peer host must do the same or
-      every player is `local`.
-      Host authority and the hook: make `useSimulation` accept a peer session,
-      mirroring the wasm worker to guests and presenting the host's frames to
-      a guest as its own.
+- [ ] Hook wiring: make `useSimulation` accept a peer session, mirroring the
+      wasm worker to guests on the host and presenting the host's frames and
+      the relay's commands to a guest as its own. The relay already carries
+      frames, commands, outcomes and the guest's identity.
 - [ ] The UI: generate/copy the offer link, paste the answer, show the
       channel state.
 

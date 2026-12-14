@@ -47,7 +47,8 @@ describe('the peer room relay', () => {
     const guestId = room.sendCommand('{"cmd":"found_company"}')
     expect(guestId).toBe(1)
     expect(posted).toHaveLength(1)
-    expect(posted[0]).toMatchObject({ type: 'command', json: '{"cmd":"found_company"}' })
+    expect(posted[0]).toMatchObject({ type: 'command' })
+    expect(JSON.parse(posted[0]!.json as string)).toEqual({ cmd: 'found_company', player: 'peer' })
     const hostId = posted[0]!.requestId as number
     expect(hostId).toBeGreaterThanOrEqual(1_000_000_000)
     expect(posted[0]!.deadlineAt).toBeTypeOf('number')
@@ -56,6 +57,21 @@ describe('the peer room relay', () => {
     // A second guest command gets a fresh host id.
     room.sendCommand('{"cmd":"civ_order"}')
     expect(posted[1]!.requestId).not.toBe(hostId)
+  })
+
+  it('tells the guest who it is, and rewrites a forged player', () => {
+    const [hostCh, guestCh] = channelPair()
+    const { sim, posted } = fakeSim()
+    const hellos: string[] = []
+    const room = guestPeerRoom(guestCh, { onFrame() {}, onOutcome() {}, onHello: (p) => hellos.push(p) })
+    hostPeerRoom(hostCh, sim, { guestPlayer: 'peer' })
+    expect(hellos).toEqual(['peer'])
+    room.sendCommand('{"cmd":"rename_company","player":"local","name":"X"}')
+    expect(JSON.parse(posted[0]!.json as string)).toEqual({
+      cmd: 'rename_company',
+      player: 'peer',
+      name: 'X',
+    })
   })
 
   it('does not forward an outcome that no guest asked for', () => {

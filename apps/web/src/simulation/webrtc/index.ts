@@ -22,5 +22,6 @@ export {
   type GuestRelay,
   type GuestSink,
   type HostRelay,
+  type HostRelayOptions,
   type SimPort,
 } from './bridge'

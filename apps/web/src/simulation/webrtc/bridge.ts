@@ -8,10 +8,11 @@
 //   0 frame   [0 = text | 1 = binary][frame]
 //   1 command  JSON { id, json }
 //   2 outcome  JSON, the worker's outcome with the guest's request id
+//   3 hello    the guest's player id, so it can attribute itself
 
 import type { Peer } from './peer'
 
-export const MsgKind = { Frame: 0, Command: 1, Outcome: 2 } as const
+export const MsgKind = { Frame: 0, Command: 1, Outcome: 2, Hello: 3 } as const
 
 /** The host's local simulation, as the bridge sees it. A Worker fits. */
 export interface SimPort {
@@ -30,6 +31,7 @@ export interface Channel {
 export interface GuestSink {
   onFrame(frame: string | Uint8Array): void
   onOutcome(outcome: unknown): void
+  onHello?(player: string): void
   onClosed?(): void
 }
 
@@ -71,15 +73,31 @@ export interface HostRelay {
   close(): void
 }
 
+export interface HostRelayOptions {
+  /**
+   * The player id the guest acts as. Its commands have `player` rewritten to
+   * this, like the hosted room's token rewrite, so a guest cannot act as the
+   * host. Defaults to `peer`.
+   */
+  guestPlayer?: string
+}
+
 /**
  * Host side: mirror the local simulation's frames to the guest and run the
  * guest's commands on it. The local UI keeps working: the previous
  * `onmessage` handler is still called.
  */
-export function hostPeerRoom(channel: Channel, sim: SimPort): HostRelay {
+export function hostPeerRoom(
+  channel: Channel,
+  sim: SimPort,
+  options: HostRelayOptions = {},
+): HostRelay {
+  const guestPlayer = options.guestPlayer ?? 'peer'
   const previous = sim.onmessage
   const route = new Map<number, number>()
   let nextHostRequest = HOST_REQUEST_BASE
+  // Tell the guest who it is before any frame.
+  channel.send(encodeMessage(MsgKind.Hello, text.encode(guestPlayer)))
   sim.onmessage = (event) => {
     previous?.(event)
     const m = event.data as { type?: string; frame?: string | Uint8Array; requestId?: number }
@@ -108,7 +126,7 @@ export function hostPeerRoom(channel: Channel, sim: SimPort): HostRelay {
     route.set(hostId, guestId)
     sim.postMessage({
       type: 'command',
-      json: msg.json,
+      json: attribute(msg.json, guestPlayer),
       requestId: hostId,
       deadlineAt: Date.now() + COMMAND_DEADLINE_MS,
     })
@@ -120,6 +138,18 @@ export function hostPeerRoom(channel: Channel, sim: SimPort): HostRelay {
   }
   channel.onClose = restore
   return { close: restore }
+}
+
+/** Set the `player` of a command JSON, leaving anything unparsable as it was. */
+function attribute(json: string, player: string): string {
+  try {
+    const value = JSON.parse(json) as Record<string, unknown>
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return json
+    value.player = player
+    return JSON.stringify(value)
+  } catch {
+    return json
+  }
 }
 
 export interface GuestRelay {
@@ -136,6 +166,8 @@ export function guestPeerRoom(channel: Channel, sink: GuestSink): GuestRelay {
     if (!d) return
     if (d.kind === MsgKind.Frame) {
       sink.onFrame(decodeFrame(d.payload))
+    } else if (d.kind === MsgKind.Hello) {
+      sink.onHello?.(decoder.decode(d.payload))
     } else if (d.kind === MsgKind.Outcome) {
       try {
         sink.onOutcome(JSON.parse(decoder.decode(d.payload)))
