@@ -20,16 +20,22 @@ conversation before it, because art needs many screenshot iterations.
 - Docs: `NETWORKBOX.md`, `LORE.md`, `BRAND.md`, `MULTIPLAYER.md`,
   `UPSTREAM.md`, `PLAYING.md`.
 
-## Next: world art slice (after compression)
+## World art slice (mostly done)
 
-- Network building art: the remaining catalog kinds, a look pass over the
-  five already drawn.
-- Dock and tool icons: pixel art for the five dock tabs and the most used
-  tools.
-- Temple/console visuals: the signal-cult interior look (currently the base
-  game's earthy altar and candles).
-- Map detail: data-centre rooftops, cable runs, satellite trails at zoom.
-- Verify each with the buildings test and a browser screenshot.
+- [x] Network building art: every catalog kind has its own sprite (theme
+  commit), including subsea landings, satellite ground sites and the
+  hyperscale campus.
+- [x] Dock and tool icons: the base game's pixel sprite set already covers
+  the five dock tabs and every tool (the tab icons show in the armed-tool
+  slot); no new art needed.
+- [x] Temple/console visuals: the interior is now a console room - signal
+  console, beacons, oracle core, terminal rows and power cores on a slate
+  palette (`art(web): the temple becomes a console room`).
+- [x] Map detail: packet routes with moving packets, served-town signal
+  badges, reach rings, and now an orbital trail behind satellites at close
+  zoom.
+- Remaining: a look pass over the drawn network buildings with an artist's
+  eye; verify with the buildings test and a browser screenshot.
 
 ## Then
 
