@@ -43,9 +43,11 @@ conversation before it, because art needs many screenshot iterations.
   locale (was English fallback outside English and Japanese), and the two
   drifted cult names (daemonism, the One Model) follow the machine-cult
   English in all of them.
-- Desktop multiplayer: WebRTC data channels (parked), an optional relay
-  with an end-to-end room key, and the desktop test suite (needs
-  `pnpm install` in `apps/desktop`).
+- Desktop multiplayer: the WebRTC transport foundation is built (manual
+  signaling, data channel, a relay that carries frames, commands, outcomes
+  and the guest's identity; see `docs/PLAN-WEBRTC.md`). Still open: wiring it
+  into `useSimulation`, the offer/answer UI, an optional TURN relay, and the
+  desktop test suite (needs `pnpm install` in `apps/desktop`).
 - Balance and human playtest: pacing, prices, panel density, mobile layout,
   contract tuning.
 - [x] Terrain fog: a member now gets `tiles`, `biomes` and `depth_map`
