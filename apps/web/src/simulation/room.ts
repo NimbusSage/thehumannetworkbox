@@ -27,6 +27,8 @@ export interface RoomSession {
   player: string
   token: string
   host_role: boolean
+  /** The room's fog setting as last known; the host can change it. */
+  fog?: boolean
 }
 
 export function parseRoomParams(search: string): RoomLink | null {
@@ -134,9 +136,13 @@ async function roomPost(host: string, path: string, body: object): Promise<RoomR
 export async function createRoom(
   host: string,
   password?: string,
+  fog = true,
 ): Promise<{ session: RoomSession } | { error: string }> {
   try {
-    const reply = await roomPost(host, '/room', { password: password?.trim() || undefined })
+    const reply = await roomPost(host, '/room', {
+      password: password?.trim() || undefined,
+      fog,
+    })
     if (!reply.ok || !reply.room || !reply.player || !reply.token) {
       return { error: reply.error ?? 'Could not make a room. Is the host running with THB_ROOMS=1?' }
     }
@@ -146,11 +152,34 @@ export async function createRoom(
       player: reply.player,
       token: reply.token,
       host_role: true,
+      fog,
     }
     saveRoomSession(session)
     return { session }
   } catch {
     return { error: 'Could not reach the host. Check the host address and port.' }
+  }
+}
+
+/**
+ * Turn fog on or off for the whole room (host token only). Returns the new
+ * setting the server reports, or null when the request failed.
+ */
+export async function setRoomFog(
+  host: string,
+  token: string,
+  fog: boolean,
+): Promise<boolean | null> {
+  try {
+    const res = await fetch(`${roomBase(host)}/room/fog`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-room-token': token },
+      body: JSON.stringify({ fog }),
+    })
+    const reply = (await res.json().catch(() => ({}))) as { ok?: boolean; fog?: boolean }
+    return reply.ok === true && typeof reply.fog === 'boolean' ? reply.fog : null
+  } catch {
+    return null
   }
 }
 

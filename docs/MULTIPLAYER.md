@@ -16,7 +16,14 @@ THB_ROOMS=1 THB_SANDBOX=1 BIND_HOST=0.0.0.0 PORT=8000 simulation-rs
 - The server rewrites the `player` field from the token, so a client cannot
   act as another player.
 - With rooms on, a socket or snapshot with no valid token gets nothing.
-- Members receive their own sight circles; the host receives all.
+- **Fog of war** is on by default and applies to everyone, the host included:
+  each player gets only the terrain and entities their own network has seen or
+  explored. The host can turn it off for the whole room (in the network panel,
+  or `POST /room/fog` with the host token and `{"fog":false}`), and then every
+  player gets the full frame. The room token gate stays on either way.
+- **Allies, trade partners and merged networks share one map**: their sight
+  circles count as yours for both fog and terrain. An ally's tower reveals
+  ground for you, and yours for them. Rivals never share.
 
 **The catch is reachability.** The default bind is `127.0.0.1`, so only the
 same machine can connect. Friends need an address they can reach

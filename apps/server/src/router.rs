@@ -66,7 +66,8 @@ pub(super) fn build_app(state: AppState) -> Router {
             // Room gate (slice 3): create/join return a player + token.
             sandbox = sandbox
                 .route("/room", post(crate::room::create_handler))
-                .route("/room/join", post(crate::room::join_handler));
+                .route("/room/join", post(crate::room::join_handler))
+                .route("/room/fog", post(crate::room::fog_handler));
         }
         app = app.merge(
             sandbox.route_layer(axum::middleware::from_fn_with_state(

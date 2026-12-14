@@ -11,6 +11,7 @@ import {
   joinRoom,
   readRoomSession,
   roomLinkFromLocation,
+  setRoomFog,
   type RoomSession,
 } from '../../simulation/room'
 
@@ -57,6 +58,7 @@ export function NetworkCommandPanel({
   const PLAYER = session?.player ?? 'local'
   const isRoomMember = !!session && !session.host_role
   const [linkPassword, setLinkPassword] = useState('')
+  const [fogOn, setFogOn] = useState(() => session?.fog ?? true)
   const [joinPassword, setJoinPassword] = useState('')
   const [joinCode, setJoinCode] = useState('')
   const [needJoinPassword, setNeedJoinPassword] = useState(false)
@@ -88,11 +90,21 @@ export function NetworkCommandPanel({
   }, [])
 
   const makeLink = async () => {
-    const result = await createRoom(hostInput.trim(), linkPassword.trim() || undefined)
+    const result = await createRoom(hostInput.trim(), linkPassword.trim() || undefined, fogOn)
     if ('session' in result) {
       window.location.href = buildRoomLink(result.session.code, result.session.host)
     } else {
       setStatus(result.error)
+    }
+  }
+
+  const toggleFog = async () => {
+    if (!session) return
+    const next = await setRoomFog(session.host, session.token, !fogOn)
+    if (next === null) setStatus('Could not change fog. Host token needed?')
+    else {
+      setFogOn(next)
+      setStatus(next ? 'Fog is on for everyone in the room.' : 'Fog is off: everyone sees the whole map.')
     }
   }
 
@@ -445,6 +457,22 @@ export function NetworkCommandPanel({
             Send the link to a friend. They open it, join, and run their own company in the same world. The
             host keeps the god tools and can add AI companies.
           </p>
+          {session.host_role ? (
+            <div className="network-row">
+              <button type="button" onClick={toggleFog}>
+                Fog of war: {fogOn ? 'on' : 'off'}
+              </button>
+              <span className="network-note">
+                {fogOn
+                  ? 'Everyone, you included, sees only what their network reaches. Allies and merged partners share one map.'
+                  : 'Everyone sees the whole map.'}
+              </span>
+            </div>
+          ) : (
+            <p className="network-note">
+              Fog of war is {fogOn ? 'on' : 'off'} in this room (the host decides).
+            </p>
+          )}
           <button type="button" onClick={leaveRoom}>
             Leave room (back to local play)
           </button>
@@ -494,6 +522,10 @@ export function NetworkCommandPanel({
               Make room link
             </button>
           </div>
+          <label className="network-note">
+            <input type="checkbox" checked={fogOn} onChange={(e) => setFogOn(e.target.checked)} /> Fog of war
+            (each player sees only what their network reaches; allies share a map)
+          </label>
           <div className="network-row">
             <input
               value={joinCode}

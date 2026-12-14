@@ -352,6 +352,9 @@ pub fn filter_frame_for_player(encoded: &[u8], player: &str, is_host: bool, room
                     .collect()
             })
             .unwrap_or_default();
+        // Allies, trade partners and merged networks share one map: their
+        // circles count as the player's for sight and terrain.
+        let sight_ids = shared_sight_ids(net, &mine);
         let own = map_get(net, "companies")
             .and_then(rmpv::Value::as_array)
             .map(|list| {
@@ -375,7 +378,7 @@ pub fn filter_frame_for_player(encoded: &[u8], player: &str, is_host: bool, room
                     let Some(id) = map_get(m, "company_id").and_then(rmpv::Value::as_str) else {
                         continue;
                     };
-                    if !mine.iter().any(|x| x == id) {
+                    if !sight_ids.iter().any(|x| x == id) {
                         continue;
                     }
                     if let (Some(x), Some(y), Some(r)) =
@@ -402,7 +405,7 @@ pub fn filter_frame_for_player(encoded: &[u8], player: &str, is_host: bool, room
                 c.as_map()
                     .and_then(|m| map_get(m, "company_id"))
                     .and_then(rmpv::Value::as_str)
-                    .is_some_and(|id| mine.iter().any(|m| m == id))
+                    .is_some_and(|id| sight_ids.iter().any(|m| m == id))
             });
         }
     }
@@ -478,6 +481,43 @@ impl Sight {
     fn owns(&self, lineage: &str) -> bool {
         self.own.iter().any(|l| l == lineage)
     }
+}
+
+/// Relations that share one map: allies, trade partners and merged networks
+/// help each other see. Keep in step with the web `sharedSightCompanyIds`.
+const SHARED_SIGHT: &[&str] = &["ally", "trade_pact", "merge"];
+
+/// The player's companies plus every company tied to one of them by a
+/// friendly relation. Read from the frame's `relations` list.
+fn shared_sight_ids(net: &[(rmpv::Value, rmpv::Value)], mine: &[String]) -> Vec<String> {
+    let mut ids = mine.to_vec();
+    let Some(relations) = map_get(net, "relations").and_then(rmpv::Value::as_array) else {
+        return ids;
+    };
+    let mut add = |id: &str| {
+        if !ids.iter().any(|x| x == id) {
+            ids.push(id.to_string());
+        }
+    };
+    for rel in relations {
+        let Some(m) = rel.as_map() else { continue };
+        let Some(kind) = map_get(m, "relation").and_then(rmpv::Value::as_str) else {
+            continue;
+        };
+        if !SHARED_SIGHT.contains(&kind) {
+            continue;
+        }
+        let a = map_get(m, "a").and_then(rmpv::Value::as_str);
+        let b = map_get(m, "b").and_then(rmpv::Value::as_str);
+        for (one, other) in [(a, b), (b, a)] {
+            if let (Some(one), Some(other)) = (one, other) {
+                if mine.iter().any(|x| x == one) {
+                    add(other);
+                }
+            }
+        }
+    }
+    ids
 }
 
 fn num(v: Option<&rmpv::Value>) -> Option<f64> {
@@ -1062,6 +1102,84 @@ mod tests {
         let (sent, _) = frame(vec![], vec![circle("c1", 3, 3, 1)]);
         assert_eq!(sent[(3 * 4 + 3) as usize], tiles[(3 * 4 + 3) as usize]);
         assert_eq!(sent[0], 0);
+    }
+
+    /// Shared sight: an ally's circles count as yours, a rival's do not.
+    #[test]
+    fn filter_shares_sight_with_allies_not_rivals() {
+        use rmpv::Value;
+        let company = |id: &str, owner: &str| {
+            Value::Map(vec![
+                (Value::from("id"), Value::from(id)),
+                (Value::from("owner"), Value::from(owner)),
+            ])
+        };
+        let circle = |company: &str, x: u64| {
+            Value::Map(vec![
+                (Value::from("company_id"), Value::from(company)),
+                (Value::from("x"), Value::from(x)),
+                (Value::from("y"), Value::from(0)),
+                (Value::from("r"), Value::from(10)),
+            ])
+        };
+        let relation = |a: &str, b: &str, kind: &str| {
+            Value::Map(vec![
+                (Value::from("a"), Value::from(a)),
+                (Value::from("b"), Value::from(b)),
+                (Value::from("relation"), Value::from(kind)),
+            ])
+        };
+        let payload = Value::Map(vec![
+            (Value::from("tick"), Value::from(1)),
+            (
+                Value::from("network_companies"),
+                Value::Map(vec![
+                    (
+                        Value::from("companies"),
+                        Value::Array(vec![
+                            company("c1", "p1"),
+                            company("c2", "p2"),
+                            company("c3", "p3"),
+                            company("c4", "p4"),
+                        ]),
+                    ),
+                    (
+                        Value::from("seen"),
+                        Value::Array(vec![circle("c1", 1), circle("c2", 2), circle("c3", 3), circle("c4", 4)]),
+                    ),
+                    (Value::from("explored"), Value::Array(vec![])),
+                    (
+                        Value::from("relations"),
+                        Value::Array(vec![
+                            relation("c1", "c3", "ally"),
+                            relation("c1", "c2", "war"),
+                            relation("c1", "c4", "trade_pact"),
+                        ]),
+                    ),
+                ]),
+            ),
+        ]);
+        let mut raw = Vec::new();
+        rmpv::encode::write_value(&mut raw, &payload).unwrap();
+        let mut frame = vec![0u8];
+        frame.extend_from_slice(&raw);
+        let out = filter_frame_for_player(&frame, "p1", false, true);
+        let decoded = rmpv::decode::read_value(&mut &out[1..]).unwrap();
+        let rmpv::Value::Map(top) = decoded else { panic!("frame map") };
+        let net = map_get(&top, "network_companies").unwrap().as_map().unwrap();
+        let seen: Vec<String> = map_get(net, "seen")
+            .and_then(rmpv::Value::as_array)
+            .unwrap()
+            .iter()
+            .filter_map(|c| {
+                c.as_map()
+                    .and_then(|m| map_get(m, "company_id"))
+                    .and_then(rmpv::Value::as_str)
+                    .map(str::to_string)
+            })
+            .collect();
+        // Own, ally and trade partner; never the rival.
+        assert_eq!(seen, vec!["c1", "c3", "c4"]);
     }
 
     #[test]

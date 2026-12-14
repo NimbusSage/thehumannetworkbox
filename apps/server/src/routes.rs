@@ -41,10 +41,12 @@ pub async fn ws_handler(
     let resync_request = s.resync_request.clone();
     let transport_stats = s.transport_stats.clone();
     // Slice 14: in room mode the socket holder filters frames
-    // per player. Rooms off: no filter. Host token: full frame.
-    // Member token: only own circles (see transport filter).
-    let filter_for: Option<(String, bool)> = if crate::config::rooms_enabled() {
-        let by_token = |t: &str| crate::room::lookup_token(t);
+    // per player. Rooms off: no filter. Fog on (the default): every
+    // player is filtered, host included. Fog off: nobody is. The
+    // `is_host` flag below means "skip the filter", so it is the
+    // opposite of the room's fog setting.
+    let session: Option<crate::room::SessionInfo> = if crate::config::rooms_enabled() {
+        let by_token = |t: &str| crate::room::lookup_session(t);
         headers
             .get(crate::room::TOKEN_HEADER)
             .and_then(|v| v.to_str().ok())
@@ -64,9 +66,10 @@ pub async fn ws_handler(
     // A room is a gate, not just a label: with rooms on, a socket that
     // did not prove a player gets no world at all. (The web opens the
     // join panel first and reloads after joining.)
-    if crate::config::rooms_enabled() && filter_for.is_none() {
+    if crate::config::rooms_enabled() && session.is_none() {
         return (StatusCode::UNAUTHORIZED, "room token needed").into_response();
     }
+    let filter_for: Option<(String, bool)> = session.map(|s| (s.player, !s.fog));
     // Clients never legitimately send anything beyond ping/pong/close
     // on this socket, so cap inbound frames hard. Axum's default is
     // 64 MiB which is a memory-exhaustion DoS vector.
@@ -391,17 +394,17 @@ pub async fn snapshot_handler(
         let who = headers
             .get(crate::room::TOKEN_HEADER)
             .and_then(|v| v.to_str().ok())
-            .and_then(crate::room::lookup_token);
+            .and_then(crate::room::lookup_session);
         // No valid room token: no world. The old code fell back to the
         // full frame here, which handed every sight list to anyone.
-        let Some((player, is_host)) = who else {
+        let Some(session) = who else {
             return Err(StatusCode::UNAUTHORIZED);
         };
         cached.as_ref().map(|arc| {
             Bytes::from(crate::transport::filter_frame_for_player(
                 arc.as_ref(),
-                &player,
-                is_host,
+                &session.player,
+                !session.fog,
                 true,
             ))
         })

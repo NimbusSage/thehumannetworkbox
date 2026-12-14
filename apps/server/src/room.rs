@@ -27,7 +27,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex as StdMutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use axum::Json;
 use serde::Deserialize;
@@ -73,6 +73,9 @@ struct RoomRec {
     pass_hash: Option<String>,
     failed_joins: u32,
     next_player: u32,
+    /// Whether frames are filtered per player (terrain and entity fog).
+    /// On by default; the host may turn it off for the whole room.
+    fog: bool,
     /// Last join/command activity, for expiry.
     last_used_ms: u64,
 }
@@ -313,6 +316,7 @@ pub(super) fn create_room(password: Option<&str>) -> (String, String, String) {
             pass_hash,
             failed_joins: 0,
             next_player: 2,
+            fog: true,
             last_used_ms: now,
         },
     );
@@ -369,15 +373,56 @@ pub(super) fn join_room(code: &str, password: Option<&str>) -> Result<(String, S
     Ok((player, token))
 }
 
-pub(super) fn lookup_token(token: &str) -> Option<(String, bool)> {
+/// What a valid room token stands for: the player, whether they are the host,
+/// and whether the room filters frames (fog).
+pub(super) struct SessionInfo {
+    pub player: String,
+    pub host: bool,
+    pub fog: bool,
+}
+
+pub(super) fn lookup_session(token: &str) -> Option<SessionInfo> {
     let key = sha256_hex(token.trim().as_bytes());
     let store = lock_store();
     let t = store.tokens.get(&key)?;
     // A token dies with its room.
-    if !store.rooms.contains_key(&t.room) {
+    let room = store.rooms.get(&t.room)?;
+    Some(SessionInfo {
+        player: t.player.clone(),
+        host: t.host,
+        fog: room.fog,
+    })
+}
+
+pub(super) fn lookup_token(token: &str) -> Option<(String, bool)> {
+    lookup_session(token).map(|s| (s.player, s.host))
+}
+
+/// Turn the room fog on or off. Returns the new setting, or None for an
+/// unknown room.
+pub(super) fn set_room_fog(code: &str, fog: bool) -> Option<bool> {
+    let code = code.trim().to_ascii_uppercase();
+    let mut store = lock_store();
+    let room = store.rooms.get_mut(&code)?;
+    room.fog = fog;
+    Some(fog)
+}
+
+/// Set the fog of the room a host token belongs to. Returns the new setting,
+/// or None for an unknown or non-host token.
+pub(super) fn set_fog_for_host(token: &str, fog: bool) -> Option<bool> {
+    let key = sha256_hex(token.trim().as_bytes());
+    let mut store = lock_store();
+    let (room, host) = {
+        let t = store.tokens.get(&key)?;
+        (t.room.clone(), t.host)
+    };
+    if !host {
         return None;
     }
-    Some((t.player.clone(), t.host))
+    let room = store.rooms.get_mut(&room)?;
+    room.fog = fog;
+    Some(fog)
 }
 
 // ---------------------------------------------------------------------------
@@ -476,6 +521,14 @@ pub(super) fn rewrite_command(
 pub(super) struct RoomRequest {
     #[serde(default)]
     password: Option<String>,
+    /// Whether the room filters frames (fog). Defaults on.
+    #[serde(default)]
+    fog: Option<bool>,
+}
+
+#[derive(Deserialize, Default)]
+pub(super) struct FogRequest {
+    fog: bool,
 }
 
 #[derive(Deserialize, Default)]
@@ -498,6 +551,9 @@ pub(super) async fn create_handler(Json(req): Json<RoomRequest>) -> impl IntoRes
         );
     }
     let (code, player, token) = create_room(password);
+    if let Some(fog) = req.fog {
+        set_room_fog(&code, fog);
+    }
     (
         StatusCode::OK,
         Json(serde_json::json!({
@@ -508,6 +564,23 @@ pub(super) async fn create_handler(Json(req): Json<RoomRequest>) -> impl IntoRes
             "host": true,
         })),
     )
+}
+
+/// Turn fog on or off for the whole room. Host token only.
+pub(super) async fn fog_handler(headers: HeaderMap, Json(req): Json<FogRequest>) -> impl IntoResponse {
+    let token = headers.get(TOKEN_HEADER).and_then(|v| v.to_str().ok());
+    match token.and_then(|t| set_fog_for_host(t, req.fog)) {
+        Some(fog) => (
+            StatusCode::OK,
+            Json(serde_json::json!({ "ok": true, "fog": fog })),
+        )
+            .into_response(),
+        None => (
+            StatusCode::FORBIDDEN,
+            Json(serde_json::json!({ "ok": false, "error": "host token needed" })),
+        )
+            .into_response(),
+    }
 }
 
 pub(super) async fn join_handler(Json(req): Json<JoinRequest>) -> impl IntoResponse {
@@ -569,6 +642,25 @@ mod tests {
             sha256_hex(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
             "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
         );
+    }
+
+    #[test]
+    fn the_host_can_turn_fog_off_for_the_room() {
+        let (code, _host, host_token) = create_room(None);
+        let (_p2, member_token) = join_room(&code, None).expect("open room joins");
+        // On by default, for everyone.
+        let host = lookup_session(&host_token).expect("host session");
+        assert!(host.host && host.fog);
+        assert!(lookup_session(&member_token).expect("member session").fog);
+        // Only a host token may change it.
+        assert_eq!(set_fog_for_host(&member_token, false), None);
+        assert_eq!(set_fog_for_host(&host_token, false), Some(false));
+        assert!(!lookup_session(&host_token).expect("host session").fog);
+        assert!(!lookup_session(&member_token).expect("member session").fog);
+        assert_eq!(set_fog_for_host(&host_token, true), Some(true));
+        assert!(lookup_session(&member_token).expect("member session").fog);
+        // An unknown room has no setting.
+        assert_eq!(set_room_fog("ZZZZZZ", false), None);
     }
 
     #[test]

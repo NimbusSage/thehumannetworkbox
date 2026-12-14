@@ -3,6 +3,7 @@ import type { WorldState } from '../../shared/types'
 import type { MapCamera, MapSize } from './camera-controls'
 import { markerScreenPoint } from './fallen-marker-position'
 import { readRoomSession } from '../../simulation/room'
+import { sharedSightCompanyIds } from '../model/shared-sight'
 import { TILE } from '../model/palette'
 
 interface Props {
@@ -15,11 +16,6 @@ interface Props {
 // still cheap because the mask is only rebuilt when the frame changes.
 const CELL = 4
 const PAD = 2
-
-function ownCompanyId(world: WorldState, player: string): string | null {
-  const mine = world.network_companies?.companies.find((c) => c.owner === player && !c.defeated)
-  return mine?.id ?? null
-}
 
 function buildMask(
   seen: { x: number; y: number; r: number }[],
@@ -71,11 +67,11 @@ export function FogOverlay({ world, cameraRef, viewport }: Props) {
       const { world: w, viewport: view } = latest.current
       const canvas = canvasRef.current
       if (canvas && view.w > 0 && view.h > 0) {
-        const mineId = ownCompanyId(w, player)
+        const mine = sharedSightCompanyIds(w, player)
         const seenAll = w.network_companies?.seen ?? []
         const exploredAll = w.network_companies?.explored ?? []
-        const seen = mineId ? seenAll.filter((s) => s.company_id === mineId) : []
-        const explored = mineId ? exploredAll.filter((s) => s.company_id === mineId) : []
+        const seen = seenAll.filter((s) => mine.has(s.company_id))
+        const explored = exploredAll.filter((s) => mine.has(s.company_id))
         const width = Math.ceil(w.grid.width / CELL)
         const height = Math.ceil(w.grid.height / CELL)
         if ((seen.length === 0 && explored.length === 0) || width <= 0 || height <= 0) {
@@ -84,7 +80,7 @@ export function FogOverlay({ world, cameraRef, viewport }: Props) {
           canvas.style.display = ''
           if (canvas.width !== view.w) canvas.width = view.w
           if (canvas.height !== view.h) canvas.height = view.h
-          const sig = `${mineId}:${w.tick}:${seen.length}:${explored.length}:${width}x${height}`
+          const sig = `${[...mine].sort().join(',')}:${w.tick}:${seen.length}:${explored.length}:${width}x${height}`
           if (sig !== cache.current.sig || !cache.current.off) {
             const mask = buildMask(seen, explored, width, height, w.grid.origin_x ?? 0, w.grid.origin_y ?? 0)
             const off = document.createElement('canvas')
