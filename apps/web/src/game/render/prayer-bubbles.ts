@@ -71,13 +71,17 @@ export function drawPrayerBubble(
   const top = Math.round(y - h - 6 + bob)
   const urgent = timeLeft < 0.25
   const blink = urgent && Math.floor(t / 400) % 2 === 0
-  const ink = urgent ? (blink ? '#ff5a4a' : '#b0322a') : '#2a201a'
+  const ink = urgent ? (blink ? '#ff5a4a' : '#b0322a') : '#5fc8f0'
 
   ctx.save()
+  // A soft signal glow, then the dark glass body and its cyan outline.
+  px(ctx, left - 1, top + 1, 1, h - 2, 'rgba(95,200,240,0.22)')
+  px(ctx, left + w, top + 1, 1, h - 2, 'rgba(95,200,240,0.22)')
+  px(ctx, left + 1, top - 2, w - 2, 1, 'rgba(95,200,240,0.22)')
   // Shadow, body, outline with clipped corners.
   px(ctx, left + 1, top + h, w - 1, 1, 'rgba(0,0,0,0.25)')
-  px(ctx, left + 1, top, w - 2, h, '#fbf6e8')
-  px(ctx, left, top + 1, w, h - 2, '#fbf6e8')
+  px(ctx, left + 1, top, w - 2, h, '#0e1728')
+  px(ctx, left, top + 1, w, h - 2, '#0e1728')
   px(ctx, left + 1, top - 1, w - 2, 1, ink)
   px(ctx, left + 1, top + h, w - 2, 1, ink)
   px(ctx, left - 1, top + 1, 1, h - 2, ink)
@@ -88,8 +92,8 @@ export function drawPrayerBubble(
   px(ctx, left + w - 1, top + h - 1, 1, 1, ink)
   // Tail toward the tribe.
   const tx = Math.round(x) - 1
-  px(ctx, tx, top + h, 3, 1, '#fbf6e8')
-  px(ctx, tx + 1, top + h + 1, 2, 1, '#fbf6e8')
+  px(ctx, tx, top + h, 3, 1, '#0e1728')
+  px(ctx, tx + 1, top + h + 1, 2, 1, '#0e1728')
   px(ctx, tx - 1, top + h, 1, 1, ink)
   px(ctx, tx, top + h + 1, 1, 1, ink)
   px(ctx, tx + 1, top + h + 2, 1, 1, ink)
@@ -107,16 +111,16 @@ export function drawPrayerBubble(
   })
   // Time left as a thin bar under the glyph.
   const bar = Math.max(1, Math.round((w - 4) * timeLeft))
-  px(ctx, left + 2, top + h - 1, w - 4, 1, 'rgba(0,0,0,0.12)')
-  px(ctx, left + 2, top + h - 1, bar, 1, urgent ? '#d0453a' : '#c9a043')
+  px(ctx, left + 2, top + h - 1, w - 4, 1, 'rgba(95,200,240,0.18)')
+  px(ctx, left + 2, top + h - 1, bar, 1, urgent ? '#ff6a5a' : '#6ff0d0')
   if (count > 1) {
     // A small count badge on the corner for merged bubbles.
     const label = count > 9 ? '9+' : String(count)
     const bw = label.length * 4 + 3
     const bx = left + w - 2
     const by = top - 4
-    px(ctx, bx, by, bw, 7, '#2a201a')
-    px(ctx, bx + 1, by + 1, bw - 2, 5, '#c9a043')
+    px(ctx, bx, by, bw, 7, '#0b1220')
+    px(ctx, bx + 1, by + 1, bw - 2, 5, '#5fc8f0')
     drawDigits(ctx, label, bx + 2, by + 1)
   }
   ctx.restore()
@@ -142,7 +146,7 @@ function drawDigits(ctx: Ctx, label: string, x: number, y: number) {
     const rows = DIGITS[ch]
     if (!rows) return
     rows.forEach((row, r) => {
-      for (let c = 0; c < 3; c++) if (row[c] === '#') px(ctx, x + i * 4 + c, y + r, 1, 1, '#2a201a')
+      for (let c = 0; c < 3; c++) if (row[c] === '#') px(ctx, x + i * 4 + c, y + r, 1, 1, '#0b1220')
     })
   })
 }
