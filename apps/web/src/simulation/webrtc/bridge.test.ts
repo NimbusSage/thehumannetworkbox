@@ -52,8 +52,8 @@ describe('the peer room relay', () => {
     const hostId = posted[0]!.requestId as number
     expect(hostId).toBeGreaterThanOrEqual(1_000_000_000)
     expect(posted[0]!.deadlineAt).toBeTypeOf('number')
-    deliver({ type: 'outcome', requestId: hostId, ok: true, json: '{"done":1}' })
-    expect(outcomes).toEqual([{ type: 'outcome', requestId: 1, ok: true, json: '{"done":1}' }])
+    deliver({ type: 'command_result', requestId: hostId, ok: true, json: '{"done":1}' })
+    expect(outcomes).toEqual([{ type: 'command_result', requestId: 1, ok: true, json: '{"done":1}' }])
     // A second guest command gets a fresh host id.
     room.sendCommand('{"cmd":"civ_order"}')
     expect(posted[1]!.requestId).not.toBe(hostId)
@@ -80,7 +80,7 @@ describe('the peer room relay', () => {
     hostPeerRoom(hostCh, sim)
     const { outcomes, sink } = guest()
     guestPeerRoom(guestCh, sink)
-    deliver({ type: 'outcome', requestId: 7, ok: true })
+    deliver({ type: 'command_result', requestId: 7, ok: true })
     expect(outcomes).toEqual([])
   })
 

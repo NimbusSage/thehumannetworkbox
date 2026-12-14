@@ -34,6 +34,8 @@ export interface Peer {
   acceptOffer(offer: string): Promise<string>
   /** Host only: finish once the guest's answer arrives. */
   acceptAnswer(answer: string): Promise<void>
+  /** Resolves once the data channel is open. */
+  opened(): Promise<void>
   /** Send bytes over the channel; false when it is not open yet. */
   send(data: Uint8Array<ArrayBuffer>): boolean
   state(): PeerState
@@ -81,12 +83,22 @@ export function createPeer(options: PeerOptions): Peer {
   const iceTimeoutMs = options.iceTimeoutMs ?? DEFAULT_ICE_TIMEOUT_MS
   let channel: RTCDataChannel | null = null
   let state: PeerState = 'new'
+  let openedOnce = false
+  let resolveOpened!: () => void
+  const opened = new Promise<void>((resolve) => {
+    resolveOpened = () => {
+      if (openedOnce) return
+      openedOnce = true
+      resolve()
+    }
+  })
   const api: Peer = {
     createOffer,
     acceptOffer,
     acceptAnswer,
     send,
     state: () => state,
+    opened: () => opened,
     close,
     onMessage: options.onMessage,
     onClose: null,
@@ -101,7 +113,10 @@ export function createPeer(options: PeerOptions): Peer {
   const wire = (dc: RTCDataChannel) => {
     channel = dc
     dc.binaryType = 'arraybuffer'
-    dc.onopen = () => setState('open')
+    dc.onopen = () => {
+      setState('open')
+      resolveOpened()
+    }
     dc.onclose = () => {
       setState('closed')
       api.onClose?.()
@@ -116,6 +131,7 @@ export function createPeer(options: PeerOptions): Peer {
     switch (pc.connectionState) {
       case 'connected':
         setState('open')
+        resolveOpened()
         break
       case 'connecting':
         setState('connecting')

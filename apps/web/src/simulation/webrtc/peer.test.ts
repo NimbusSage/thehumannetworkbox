@@ -99,6 +99,18 @@ describe('a peer-to-peer data channel', () => {
     expect(channel.sent).toEqual([new Uint8Array([1, 2])])
   })
 
+  it('resolves opened only once the channel opens', async () => {
+    const { host, pcs } = pair()
+    await host.createOffer()
+    let opened = false
+    void host.opened().then(() => (opened = true))
+    await Promise.resolve()
+    expect(opened).toBe(false)
+    ;(pcs[0] as FakePc).channels[0]!.open()
+    await Promise.resolve()
+    expect(opened).toBe(true)
+  })
+
   it('hands messages up as bytes', async () => {
     const { guest, guestGot, pcs } = pair()
     // The guest wires the channel the host opens.

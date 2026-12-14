@@ -14,6 +14,8 @@ import {
   setRoomFog,
   type RoomSession,
 } from '../../simulation/room'
+import type { PeerLink } from '../../simulation/useSimulation'
+import { channelFromPeer, createPeer, type Channel, type Peer } from '../../simulation/webrtc'
 
 /**
  * The network command panel: found your company, give it standing
@@ -45,6 +47,9 @@ interface Props {
   /** A spot chosen on the map, if the player just picked one. */
   pickedSpot?: { x: number; y: number } | null
   onPickOnMap?: () => void
+  /** Attach a direct peer link (host serves its world, guest plays it). */
+  onStartPeer?: (link: PeerLink) => boolean
+  onStopPeer?: () => void
 }
 
 export function NetworkCommandPanel({
@@ -53,6 +58,8 @@ export function NetworkCommandPanel({
   onOpenCodex,
   pickedSpot,
   onPickOnMap,
+  onStartPeer,
+  onStopPeer,
 }: Props) {
   const [session] = useState<RoomSession | null>(() => readRoomSession())
   const PLAYER = session?.player ?? 'local'
@@ -153,6 +160,65 @@ export function NetworkCommandPanel({
   const [renameTo, setRenameTo] = useState('')
   const [chatText, setChatText] = useState('')
   const [status, setStatus] = useState<string | null>(null)
+  // Direct link (WebRTC): no server, the host's running world is served.
+  const peerRef = useRef<Peer | null>(null)
+  const peerChannelRef = useRef<Channel | null>(null)
+  const [peerOffer, setPeerOffer] = useState<string | null>(null)
+  const [peerAnswerIn, setPeerAnswerIn] = useState('')
+  const [peerOfferIn, setPeerOfferIn] = useState('')
+  const [peerAnswerOut, setPeerAnswerOut] = useState<string | null>(null)
+  const [peerLive, setPeerLive] = useState(false)
+
+  const beginPeerHost = async () => {
+    const peer = createPeer({ role: 'host', onMessage: () => {} })
+    peerRef.current = peer
+    peerChannelRef.current = channelFromPeer(peer)
+    const offer = await peer.createOffer()
+    setPeerOffer(offer)
+    setPeerLive(false)
+  }
+
+  const finishPeerHost = async () => {
+    const peer = peerRef.current
+    const channel = peerChannelRef.current
+    if (!peer || !channel) return
+    try {
+      await peer.acceptAnswer(peerAnswerIn.trim())
+    } catch {
+      setStatus('That is not an answer link.')
+      return
+    }
+    await peer.opened()
+    const ok = onStartPeer?.({ role: 'host', channel, guestPlayer: 'peer' }) ?? false
+    setPeerLive(ok)
+    setStatus(ok ? 'Guest connected.' : 'Start your own world first (desktop or local play).')
+  }
+
+  const beginPeerGuest = async () => {
+    const peer = createPeer({ role: 'guest', onMessage: () => {} })
+    peerRef.current = peer
+    const channel = channelFromPeer(peer)
+    peerChannelRef.current = channel
+    try {
+      const answer = await peer.acceptOffer(peerOfferIn.trim())
+      setPeerAnswerOut(answer)
+      // The channel opens once the host takes the answer; then play its world.
+      await peer.opened()
+      setPeerLive(onStartPeer?.({ role: 'guest', channel }) ?? false)
+    } catch {
+      setStatus('That is not an offer link.')
+    }
+  }
+
+  const endPeer = () => {
+    onStopPeer?.()
+    peerRef.current?.close()
+    peerRef.current = null
+    peerChannelRef.current = null
+    setPeerOffer(null)
+    setPeerAnswerOut(null)
+    setPeerLive(false)
+  }
 
   const center = () => {
     const grid = world?.grid
@@ -537,6 +603,72 @@ export function NetworkCommandPanel({
               Join with code
             </button>
           </div>
+        </>
+      )}
+
+      <hr className="network-hr" />
+      <h4>Direct link (WebRTC, no server)</h4>
+      <p className="network-note">
+        A peer-to-peer link with no server and no relay: the host serves its own running world, and the
+        two players exchange one short link each. They must be able to reach each other (same network or
+        an overlay). Works from the desktop app or local play.
+      </p>
+      {peerLive ? (
+        <button type="button" onClick={endPeer}>
+          End direct link
+        </button>
+      ) : (
+        <>
+          <div className="network-row">
+            <button type="button" onClick={beginPeerHost}>
+              Host this world
+            </button>
+            {peerOffer ? (
+              <input
+                value={peerOffer}
+                readOnly
+                size={40}
+                onFocus={(e) => e.currentTarget.select()}
+                aria-label="Offer link to send"
+              />
+            ) : null}
+          </div>
+          {peerOffer ? (
+            <div className="network-row">
+              <input
+                value={peerAnswerIn}
+                onChange={(e) => setPeerAnswerIn(e.target.value)}
+                placeholder="Paste your friend's answer link"
+                size={40}
+              />
+              <button type="button" onClick={finishPeerHost}>
+                Connect guest
+              </button>
+            </div>
+          ) : null}
+          <div className="network-row">
+            <input
+              value={peerOfferIn}
+              onChange={(e) => setPeerOfferIn(e.target.value)}
+              placeholder="Paste the host's offer link"
+              size={40}
+            />
+            <button type="button" onClick={beginPeerGuest}>
+              Join direct
+            </button>
+          </div>
+          {peerAnswerOut ? (
+            <>
+              <p className="network-note">Send this answer back to the host:</p>
+              <input
+                value={peerAnswerOut}
+                readOnly
+                size={44}
+                onFocus={(e) => e.currentTarget.select()}
+                aria-label="Answer link to send back"
+              />
+            </>
+          ) : null}
         </>
       )}
 

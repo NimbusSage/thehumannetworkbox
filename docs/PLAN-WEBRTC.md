@@ -28,13 +28,19 @@ Done in `apps/web/src/simulation/webrtc/`:
 - [x] Tests with a fake `RTCPeerConnection`, a fake sim port and an in-memory
       channel pair. 15 passing.
 
-Still to wire (next slice, needs a decision and a real two-machine test):
-- [ ] Hook wiring: make `useSimulation` accept a peer session, mirroring the
-      wasm worker to guests on the host and presenting the host's frames and
-      the relay's commands to a guest as its own. The relay already carries
-      frames, commands, outcomes and the guest's identity.
-- [ ] The UI: generate/copy the offer link, paste the answer, show the
-      channel state.
+Wired now:
+- [x] Hook wiring: `useSimulation` gained `startPeer`/`stopPeer`. The host
+      attaches the relay to its running local world (no restart); a guest
+      switches to the wasm path with a peer-backed worker (`peer-worker.ts`),
+      so its frames, commands, outcomes and identity all ride the channel.
+- [x] The UI: the network panel has a Direct link section - host this world
+      (show the offer, paste the answer) or join direct (paste the offer, show
+      the answer back). Both wait for the channel to open before starting.
+
+Checked against real Chrome: the handshake produces a real SDP offer and
+answer, and our signaling round-trips them. The channel itself could not open
+in this sandbox (no network interface, so ICE gathered no candidates); a live
+two-machine game is still unchecked.
 
 ## Known limits to keep documented
 - No relay, no TURN: peers need a path (LAN or an overlay).

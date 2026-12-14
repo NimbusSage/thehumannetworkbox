@@ -9,10 +9,11 @@
 //   1 command  JSON { id, json }
 //   2 outcome  JSON, the worker's outcome with the guest's request id
 //   3 hello    the guest's player id, so it can attribute itself
+//   4 full     the guest asks for a full frame (it has no base yet)
 
 import type { Peer } from './peer'
 
-export const MsgKind = { Frame: 0, Command: 1, Outcome: 2, Hello: 3 } as const
+export const MsgKind = { Frame: 0, Command: 1, Outcome: 2, Hello: 3, FullFrame: 4 } as const
 
 /** The host's local simulation, as the bridge sees it. A Worker fits. */
 export interface SimPort {
@@ -103,7 +104,9 @@ export function hostPeerRoom(
     const m = event.data as { type?: string; frame?: string | Uint8Array; requestId?: number }
     if (m?.type === 'frame' && m.frame !== undefined) {
       channel.send(encodeMessage(MsgKind.Frame, encodeFrame(m.frame)))
-    } else if (m?.type === 'outcome' && typeof m.requestId === 'number') {
+    } else if (typeof m?.requestId === 'number') {
+      // Any result the worker sends for a guest command (command_result,
+      // runtime_result, ...) goes back to the guest that asked.
       const guestId = route.get(m.requestId)
       if (guestId === undefined) return
       route.delete(m.requestId)
@@ -113,7 +116,12 @@ export function hostPeerRoom(
   }
   channel.onMessage = (data) => {
     const d = decodeMessage(data)
-    if (!d || d.kind !== MsgKind.Command) return
+    if (!d) return
+    if (d.kind === MsgKind.FullFrame) {
+      sim.postMessage({ type: 'full_frame' })
+      return
+    }
+    if (d.kind !== MsgKind.Command) return
     let msg: { id?: unknown; json?: unknown }
     try {
       msg = JSON.parse(decoder.decode(d.payload)) as { id?: unknown; json?: unknown }
@@ -155,6 +163,8 @@ function attribute(json: string, player: string): string {
 export interface GuestRelay {
   /** Send a command JSON to the host; returns the request id it will answer with. */
   sendCommand(json: string): number
+  /** Ask the host for a full frame, for a guest that has no base yet. */
+  requestFullFrame(): void
   close(): void
 }
 
@@ -182,6 +192,9 @@ export function guestPeerRoom(channel: Channel, sink: GuestSink): GuestRelay {
       const id = nextRequest++
       channel.send(encodeMessage(MsgKind.Command, text.encode(JSON.stringify({ id, json }))))
       return id
+    },
+    requestFullFrame() {
+      channel.send(encodeMessage(MsgKind.FullFrame, new Uint8Array(0)))
     },
     close() {
       channel.onMessage = null

@@ -14,6 +14,7 @@ import { signalSimFrame } from './frame-signal'
 import { onFreshFrameRequest } from './fresh-frame'
 import { t } from '../i18n'
 import { logger } from '../shared/logger'
+import { hostPeerRoom, peerWorker, type Channel, type HostRelay, type SimPort } from './webrtc'
 import { showNotice } from '../shared/confirm'
 import { judgeHandshake, type HandshakeVerdict } from './wire-protocol'
 import {
@@ -75,6 +76,14 @@ export interface InterpRefs {
 }
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'unreachable'
+
+/** A direct peer link: the host serves its running world, the guest plays it. */
+export interface PeerLink {
+  role: 'host' | 'guest'
+  channel: Channel
+  /** Host side: the player id the guest acts as. */
+  guestPlayer?: string
+}
 export type LocalSaveStatus =
   | { phase: 'inactive' }
   | { phase: 'loading' }
@@ -103,6 +112,10 @@ export function useSimulation(source: WorldSource = 'native'): {
   loadLocalOrgLife: (id: string) => Promise<OrgLife | null>
   /** How the local world opened this session; null until the worker says, and after the world is replaced. */
   startMode: WorldStartMode | null
+  /** Start a direct peer link (host serves, guest plays). */
+  startPeer: (link: PeerLink) => boolean
+  /** End the peer link. */
+  stopPeer: () => void
 } {
   const [world, setWorld] = useState<WorldState | null>(null)
   const [connected, setConnected] = useState(false)
@@ -113,7 +126,15 @@ export function useSimulation(source: WorldSource = 'native'): {
   const [localSaveStatus, setLocalSaveStatus] = useState<LocalSaveStatus>(
     source === 'wasm' ? { phase: 'loading' } : { phase: 'inactive' },
   )
-  const effectiveSource = source
+  // A direct peer link (see webrtc/): the host attaches a relay to the running
+  // local simulation, the guest runs the wasm path against a peer-backed worker.
+  const peerRef = useRef<PeerLink | null>(null)
+  const hostRelayRef = useRef<HostRelay | null>(null)
+  const [peerEpoch, setPeerEpoch] = useState(0)
+  const peerLink = peerRef.current
+  // A guest plays the host's world, so it takes the wasm path (which a peer
+  // worker can stand in for) whatever this app's own source is.
+  const effectiveSource: WorldSource = peerLink?.role === 'guest' ? 'wasm' : source
   const sandboxAvailable = canSendSandboxCommand(effectiveSource, isDesktop(), IS_LOCAL_SERVER, IS_ROOM_LINK)
   const wsRef = useRef<WebSocket | null>(null)
   const wasmWorkerRef = useRef<Worker | null>(null)
@@ -375,9 +396,12 @@ export function useSimulation(source: WorldSource = 'native'): {
       const pendingWorkerRequests = pendingWorkerRequestsRef.current
       const pendingWorkerDataRequests = pendingWorkerDataRequestsRef.current
       bootstrapPendingRef.current = false
-      const worker = new Worker(new URL('./wasmWorker.ts', import.meta.url), {
-        type: 'module',
-      })
+      const worker: Worker =
+        peerLink?.role === 'guest'
+          ? (peerWorker(peerLink.channel) as unknown as Worker)
+          : new Worker(new URL('./wasmWorker.ts', import.meta.url), {
+              type: 'module',
+            })
       wasmWorkerRef.current = worker
       let announced = false
       let workerFailed = false
@@ -769,6 +793,8 @@ export function useSimulation(source: WorldSource = 'native'): {
     function connect() {
       if (destroyed) return
       if (versionRefused) return
+      // A guest plays the host's world over the peer channel; no socket.
+      if (peerLink?.role === 'guest') return
       // A friend link before joining: the server gives no world without a
       // room token, so wait for the join panel instead of looping on 401.
       if (IS_ROOM_LINK && !readRoomSession()) return
@@ -1025,7 +1051,7 @@ export function useSimulation(source: WorldSource = 'native'): {
         wsRef.current = null
       }
     }
-  }, [effectiveSource])
+  }, [effectiveSource, peerEpoch])
 
   const requestCommandFromWasm = useCallback((json: string): Promise<CommandOutcome> => {
     const worker = wasmWorkerRef.current
@@ -1240,6 +1266,39 @@ export function useSimulation(source: WorldSource = 'native'): {
     }
   }
 
+  /**
+   * Start a direct peer link. The host attaches a relay to its running
+   * simulation (no restart); the guest switches to the peer-backed worker and
+   * the effect re-runs. Returns false when the host has no local world yet.
+   */
+  const startPeer = useCallback((link: PeerLink): boolean => {
+    if (link.role === 'host') {
+      const worker = wasmWorkerRef.current
+      if (!worker) return false
+      hostRelayRef.current?.close()
+      // A Worker has the postMessage/onmessage shape the relay needs; the DOM
+      // types differ only in the `this` and event generics.
+      hostRelayRef.current = hostPeerRoom(link.channel, worker as unknown as SimPort, {
+        guestPlayer: link.guestPlayer,
+      })
+      return true
+    }
+    peerRef.current = link
+    setPeerEpoch((n) => n + 1)
+    return true
+  }, [])
+
+  /** End the peer link: close the host relay, or drop a guest back to its own source. */
+  const stopPeer = useCallback(() => {
+    if (hostRelayRef.current) {
+      hostRelayRef.current.close()
+      hostRelayRef.current = null
+      return
+    }
+    peerRef.current = null
+    setPeerEpoch((n) => n + 1)
+  }, [])
+
   return {
     world,
     connected,
@@ -1255,6 +1314,8 @@ export function useSimulation(source: WorldSource = 'native'): {
     loadLocalOrgDetail,
     loadLocalOrgLife,
     startMode,
+    startPeer,
+    stopPeer,
     sendCommand: async (cmd: SandboxCommand): Promise<CommandOutcome> => {
       if (!sandboxAvailable) return FAILED_OUTCOME
       if (effectiveSource === 'wasm') {

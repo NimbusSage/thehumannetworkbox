@@ -198,6 +198,8 @@ function LiveApp() {
     loadLocalOrgDetail,
     loadLocalOrgLife,
     startMode,
+    startPeer,
+    stopPeer,
   } = useSimulation(worldSourceRef.current)
   // Every god tool plays its effect where it lands and floats what it did (see game/render/action-fx).
   const sendCommand = useMemo(() => withActionFx(sendWorldCommand), [sendWorldCommand])
@@ -1127,6 +1129,8 @@ function LiveApp() {
           <NetworkCommandPanel
             world={world}
             pickedSpot={networkSpot}
+            onStartPeer={startPeer}
+            onStopPeer={stopPeer}
             onPickOnMap={() => {
               setNetworkPanelOpen(false)
               setNetworkPick(true)

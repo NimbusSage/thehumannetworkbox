@@ -11,6 +11,7 @@ export {
   type PeerState,
 } from './peer'
 export { decodeSignal, encodeSignal, type Signal, type SignalType } from './signaling'
+export { peerWorker, type WorkerLike } from './peer-worker'
 export {
   channelFromPeer,
   decodeMessage,
