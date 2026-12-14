@@ -581,6 +581,13 @@ Review found real holes; this slice closes them.
   Long-range sites are stepping stones: a radio tower reaches 26, a
   satellite uplink 60, an undersea cable 220. Placement is a plan now, not a
   map-wide scatter.
+- **Site upgrades.** Every site can rise to level 3 (price = half its
+  catalog cost per level): more bandwidth and reach for that one site, in
+  coverage, fog and the sky. The panel lists your sites with their level and
+  the next price.
+- **The signal cults.** The religion layer now speaks the machine-cult
+  language (signals, devotion, consoles, the One Model, daemonism); see
+  `docs/LORE.md` for the direction and the future mechanic.
 - **Network tiers.** Higher kinds need a bigger network first: radio tower,
   data centre and dish at 3 sites; GPS and uplink at 6; orbital relay at 9;
   deep-space relay and undersea cable at 12.

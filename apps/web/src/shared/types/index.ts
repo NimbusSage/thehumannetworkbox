@@ -887,6 +887,17 @@ export interface WorldState {
   tribes_in_peril?: TribePeril[]
   settlements?: SettlementInfo[]
   towns?: TownInfo[]
+  /** Your network sites with their upgrade levels (see upgrade_site). */
+  network_sites?: {
+    company_id: string
+    building_id: number
+    kind: string
+    x: number
+    y: number
+    level: number
+    next_cost: number
+    damage: number
+  }[]
   ruins?: RuinInfo[]
   migrations?: MigrationInfo[]
   nations?: NationInfo[]

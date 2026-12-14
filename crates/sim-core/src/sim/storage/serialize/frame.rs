@@ -292,6 +292,35 @@ impl Simulation {
                 "network_companies".to_string(),
                 crate::sim::network::company_json(&self.network),
             );
+            // The player's own buildings with their upgrade levels, so the
+            // panel can list and upgrade them. Positions are already public
+            // in the buildings list, so this hides nothing new.
+            let network_sites: Vec<serde_json::Value> = self
+                .buildings
+                .iter()
+                .filter_map(|b| {
+                    let lineage = b.owner_lineage.as_deref()?;
+                    let company = self.network.companies.iter().find(|c| c.lineage == lineage)?;
+                    let level = self.network.level_of(b.id);
+                    let cost = crate::sim::network::building_stats(b.kind.name())
+                        .map(|(c, _, _, _)| c)
+                        .unwrap_or(0);
+                    Some(json!({
+                        "company_id": company.id,
+                        "building_id": b.id,
+                        "kind": b.kind.name(),
+                        "x": b.x,
+                        "y": b.y,
+                        "level": level,
+                        "next_cost": if level < 3 { cost * (level as u64 + 1) / 2 } else { 0 },
+                        "damage": b.damage,
+                    }))
+                })
+                .collect();
+            obj.insert(
+                "network_sites".to_string(),
+                serde_json::Value::Array(network_sites),
+            );
             obj.insert(
                 "hard_winter".to_string(),
                 serde_json::Value::Bool(self.hard_winter),

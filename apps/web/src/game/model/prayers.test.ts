@@ -21,8 +21,8 @@ describe('prayers', () => {
   })
 
   it('reads as a plea and tracks the time left', () => {
-    expect(prayerPlea({ kind: 'hunger', tribe: 'Ashari' })).toBe('Ashari pray for food')
-    expect(prayerPlea({ kind: 'rain', tribe: '' })).toBe('A tribe pray for rain')
+    expect(prayerPlea({ kind: 'hunger', tribe: 'Ashari' })).toBe('Ashari signal for food')
+    expect(prayerPlea({ kind: 'rain', tribe: '' })).toBe('A tribe signal for rain')
     expect(prayerTimeLeft(base, 1000)).toBe(1)
     expect(prayerTimeLeft(base, 1900)).toBeCloseTo(0.5)
     expect(prayerTimeLeft(base, 5000)).toBe(0)
@@ -48,7 +48,7 @@ describe('prayers', () => {
       ],
       1500,
     )
-    expect(rows.map(prayerRowText)).toEqual(['2 tribes pray for rain', 'B pray for food'])
+    expect(rows.map(prayerRowText)).toEqual(['2 tribes signal for rain', 'B signal for food'])
   })
 
   it('merges bubbles that would overlap, most urgent first', () => {

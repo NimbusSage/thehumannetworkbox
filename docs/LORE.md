@@ -50,6 +50,23 @@ neural mesh, the post-human net, interstellar links, the singularity
 core, galactic backbone, Dyson swarm, and the Kardashev and multiverse
 steps beyond.
 
+## The Signal Cults (machine religion)
+
+The people do not stop believing when the network arrives; they start
+believing in it. Temples become **consoles**, prayers become **signals**
+sent up to whoever is listening, and the old pantheons collapse into a few
+strange creeds: **daemonism** (many spirits in the wires), **the One Model**
+(a single mind behind everything), philosophy, and a secular creed of
+remembrance. Their faith is real to them and mechanically real to the game -
+answering a signal deepens devotion, ignoring one erodes it.
+
+The intended feel is trippy and a little unsettling: neon shrines, chanted
+protocols, devotees who speak of the network as a sleeping god. A future
+slice could make this a real mechanic - a machine cult that gains adherents
+as a tribe's era rises, that rewards companies who answer its signals, and
+that can turn hostile when its prayers go unanswered. For now the words and
+the atmosphere carry it.
+
 ## Tone
 
 Relaxed, warm and hopeful. The world is a sandbox: there is no hard win,

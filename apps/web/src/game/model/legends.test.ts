@@ -45,9 +45,9 @@ describe('legendsOf', () => {
       ev(950, 'answered', 'rain came to Tor'),
     ])
     expect(out.map((l) => [l.title, l.text, l.count])).toEqual([
-      ['A prayer goes unanswered ×12', 'prayer 11 unanswered', 12],
+      ['A signal goes unanswered ×12', 'prayer 11 unanswered', 12],
       ['A battle', 'Tor fought Mel', 1],
-      ['A prayer is answered', 'rain came to Tor', 1],
+      ['A signal is answered', 'rain came to Tor', 1],
       ['A battle', 'Mel fought Ash', 1],
     ])
     expect(out[0].tick).toBe(1011)
@@ -67,6 +67,6 @@ describe('legendsOf', () => {
   it('counts every repeat, even past the limit, and leaves room for other legends', () => {
     const many = Array.from({ length: 40 }, (_, i) => ev(100 + i, 'forsaken', `unanswered ${i}`))
     const out = legendsOf([...many, ev(1, 'meteor', 'a star fell')], 5)
-    expect(out.map((l) => l.title)).toEqual(['A prayer goes unanswered ×40', 'A star falls'])
+    expect(out.map((l) => l.title)).toEqual(['A signal goes unanswered ×40', 'A star falls'])
   })
 })

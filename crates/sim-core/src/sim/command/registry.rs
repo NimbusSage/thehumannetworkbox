@@ -139,6 +139,7 @@ registry! {
     "chat" => Chat { player, text } => cmd_chat(player, text);
     "rename_company" => RenameCompany { company, player, name } => cmd_rename_company(company, player, name);
     "upgrade_infra" => UpgradeInfra { company, player } => cmd_upgrade_infra(company, player);
+    "upgrade_site" => UpgradeSite { company, player, building_id } => cmd_upgrade_site(company, player, building_id);
     "outbreak" => Outbreak { count, x, y, radius } => cmd_outbreak_any(count, x, y, radius);
 }
 

@@ -746,6 +746,12 @@ pub enum Command {
         company: String,
         player: String,
     },
+    /// Upgrade one of your sites (max level 3): more bandwidth and reach.
+    UpgradeSite {
+        company: String,
+        player: String,
+        building_id: u32,
+    },
     SetWorldMods {
         #[serde(default)]
         mods: Vec<world_mods::WorldMod>,

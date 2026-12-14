@@ -232,7 +232,7 @@
       "treasury": "treasury: {amount}"
     },
     "religions": {
-      "heading": "Religions",
+      "heading": "Signal cults",
       "empty": "No religions founded yet",
       "adherents": {
         "one": "{count} adherent",
@@ -544,7 +544,7 @@
     "literate": "Most literate",
     "literacy": "{percent}% literate",
     "devout": "Most devout",
-    "piety": "{percent}% piety",
+    "piety": "{percent}% devotion",
     "joy": "Most joyful right now",
     "joyLeft": "{duration} of joy left",
     "grief": "Carrying the deepest grief",
@@ -865,7 +865,7 @@
     "powers": "You can step in. Your tools are in the bar below: pick one, then click near {tribe}.",
     "powersTry": "You can step in. Start with “{tool}”: pick it, then click on {tribe}'s people to hand them food.",
     "powersHeld": "Now click on {tribe}'s people to give them food. The rest of the bar is yours to explore after.",
-    "powersPrayer": "{tribe} is praying to you. Click the bubble over their village to answer.",
+    "powersPrayer": "{tribe} is signalling you. Click the bubble over their village to answer.",
     "powersFed": "{name} now carries your food and will eat it when hungry. Every power in the bar changes the world like this.",
     "powersDone": "That was your power at work. Every power in the bar changes the world like this.",
     "history": "Every birth, death, deal and war is written down. The Chronicle at the top keeps their story.",

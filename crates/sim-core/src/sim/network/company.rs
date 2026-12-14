@@ -339,6 +339,10 @@ pub struct CompanyState {
     /// TODO slice 15: compressed bitsets on the wire. Phase 2.
     #[serde(default)]
     pub explored_circles: Vec<SeenCircle>,
+    /// Per-site upgrade levels, keyed by building id (0 or absent = base).
+    /// A level raises that site's bandwidth and reach; see `upgrade_site`.
+    #[serde(default)]
+    pub site_levels: Vec<(u32, u32)>,
     /// True when a player has claimed the admin role. Admin god tools
     /// need this plus the per-session token checked by the host app.
     pub admin_enabled: bool,
@@ -424,6 +428,24 @@ pub struct SeenCircle {
 }
 
 impl CompanyState {
+    /// The upgrade level of one site (0 when never upgraded).
+    pub fn level_of(&self, building_id: u32) -> u32 {
+        self.site_levels
+            .iter()
+            .find(|(id, _)| *id == building_id)
+            .map(|(_, level)| *level)
+            .unwrap_or(0)
+    }
+
+    /// Set one site's upgrade level, replacing any earlier value.
+    pub fn set_level(&mut self, building_id: u32, level: u32) {
+        if let Some(entry) = self.site_levels.iter_mut().find(|(id, _)| *id == building_id) {
+            entry.1 = level;
+        } else {
+            self.site_levels.push((building_id, level));
+        }
+    }
+
     pub fn by_lineage(&self, lineage: &str) -> Option<&Company> {
         self.companies.iter().find(|c| c.lineage == lineage)
     }

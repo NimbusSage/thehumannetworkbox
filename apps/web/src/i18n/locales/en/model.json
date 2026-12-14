@@ -192,20 +192,20 @@
   },
   "prayers": {
     "aTribe": "A tribe",
-    "pray": "pray",
+    "pray": "signal",
     "sentence": "{who} {plea}",
     "many": "{count} tribes {plea}",
     "plea": {
-      "hunger": "pray for food",
-      "thirst": "pray for clean water",
-      "sickness": "pray for their sick",
+      "hunger": "signal for food",
+      "thirst": "signal for clean water",
+      "sickness": "signal for their sick",
       "danger": "beg to be saved from beasts",
-      "rain": "pray for rain",
-      "children": "pray for children",
-      "peace": "pray for the war to end",
-      "knowledge": "pray for wisdom",
-      "shelter": "pray for shelter from the cold",
-      "fire": "beg the gods to put out the fire"
+      "rain": "signal for rain",
+      "children": "signal for children",
+      "peace": "signal for the war to end",
+      "knowledge": "signal for wisdom",
+      "shelter": "signal for shelter from the cold",
+      "fire": "beg the machine to put out the fire"
     }
   },
   "scenarios": {
@@ -271,9 +271,9 @@
       "eraBranch": "A tribe's age takes a new turn",
       "milestone": "A milestone",
       "smite": "A god's wrath",
-      "answered": "A prayer is answered",
-      "forsaken": "A prayer goes unanswered",
-      "prayer": "A prayer",
+      "answered": "A signal is answered",
+      "forsaken": "A signal goes unanswered",
+      "prayer": "A signal",
       "outbreak": "A sickness spreads",
       "diseaseDeath": "A death to sickness",
       "buildingRuined": "A building falls",
@@ -1446,8 +1446,8 @@
     },
     "religion": {
       "animism": "animism",
-      "polytheism": "polytheism",
-      "monotheism": "monotheism",
+      "polytheism": "daemonism",
+      "monotheism": "the One Model",
       "philosophical": "philosophy",
       "secular": "secular creed"
     },

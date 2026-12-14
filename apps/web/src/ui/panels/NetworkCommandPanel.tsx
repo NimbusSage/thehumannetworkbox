@@ -260,6 +260,17 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
     )
   }
 
+  const upgradeSite = async (buildingId: number) => {
+    if (!mine) return
+    const ok = await sendSandboxCommand({
+      cmd: 'upgrade_site',
+      company: mine.id,
+      player: PLAYER,
+      building_id: buildingId,
+    })
+    setStatus(ok ? 'Site upgraded: more bandwidth and reach at that site.' : 'Could not upgrade that site: it needs credits, or is maxed.')
+  }
+
   const say = async () => {
     const text = chatText.trim()
     if (!text) return
@@ -269,6 +280,9 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
 
   const others = (net?.companies ?? []).filter((c) => mine && c.id !== mine.id)
   const homeTown = mine ? world?.towns?.find((t) => t.lineage_id === mine.lineage) : undefined
+  const mySites = mine
+    ? (world?.network_sites ?? []).filter((s) => s.company_id === mine.id && s.damage < 1)
+    : []
   const chatEnd = useRef<HTMLUListElement | null>(null)
   const chatCount = net?.chat?.length ?? 0
   useEffect(() => {
@@ -638,6 +652,25 @@ export function NetworkCommandPanel({ world, onClose }: Props) {
             town or people. Long-range sites (a radio tower, an undersea cable) are the stepping stones that let
             you leap further. Empty x/y builds at your home town.
           </p>
+          {mySites.length > 0 ? (
+            <>
+              <h4>Sites you run</h4>
+              <ul className="network-log network-sites">
+                {mySites.slice(0, 12).map((s) => (
+                  <li key={s.building_id}>
+                    {s.kind} at {s.x},{s.y} · level {s.level}/3{' '}
+                    {s.level < 3 ? (
+                      <button type="button" onClick={() => upgradeSite(s.building_id)}>
+                        Upgrade ({s.next_cost})
+                      </button>
+                    ) : (
+                      <span>maxed</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
           <p className="network-note">
             Data centres and hyperscale campuses are a build path for every company: regional data centre
             first, then the hyperscale campus. GPS and space relays are also a path for every company: GPS

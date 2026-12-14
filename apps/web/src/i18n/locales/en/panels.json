@@ -144,7 +144,7 @@
     "mostAlive": "most alive at once",
     "tribes": "tribes",
     "furthestAge": "furthest age",
-    "prayersAnswered": "prayers answered",
+    "prayersAnswered": "calls answered",
     "unanswered": "{count} unanswered",
     "keepWatching": "keep watching",
     "newWorld": "new world",
@@ -157,8 +157,8 @@
     "refused": "The name was not saved. Try again."
   },
   "prayerHint": {
-    "title": "Your people are praying",
-    "body": "Click a speech bubble over a tribe to help. Answered prayers earn faith.",
+    "title": "Your people are signalling",
+    "body": "Click a speech bubble over a tribe to answer. Answered calls deepen their devotion.",
     "showMe": "show me",
     "dismiss": "Dismiss"
   },
@@ -171,16 +171,16 @@
   "prayerHover": {
     "open": "Click to open and help"
   },
-  "prayerThanks": "thank you",
+  "prayerThanks": "signal received",
   "prayerChip": {
-    "tipTitle": "prayers",
+    "tipTitle": "signals",
     "tipBody": {
-      "one": "A tribe is asking for your help. Answer before they lose faith.",
-      "other": "{count} tribes are asking for your help. Answer before they lose faith."
+      "one": "A tribe is calling for your help. Answer before they lose devotion.",
+      "other": "{count} tribes are calling for your help. Answer before they lose devotion."
     },
     "label": {
-      "one": "{formattedCount} prayer",
-      "other": "{formattedCount} prayers"
+      "one": "{formattedCount} signal",
+      "other": "{formattedCount} signals"
     }
   },
   "peril": {
@@ -256,9 +256,9 @@
     "brink": "on the brink",
     "oldest": "Oldest living: {line}",
     "viewAll": "view all ({count})",
-    "faith": "faith {faith}",
-    "faithBlessed": "faith {faith} · blessed by an answered prayer",
-    "faithDespair": "faith {faith} · despairing after an unanswered prayer",
+    "faith": "devotion {faith}",
+    "faithBlessed": "devotion {faith} · lifted by an answered call",
+    "faithDespair": "devotion {faith} · drifting after an unanswered call",
     "eldestDays": "{days}d",
     "generation": "g{from}",
     "generationRange": "g{from}-{to}"
@@ -301,11 +301,11 @@
     "oldestTitle": "The oldest living member of this tribe",
     "families": "families: {list}",
     "familiesTitle": "The families of this tribe's living people",
-    "faith": "faith {faith}",
-    "faithTitle": "Answered prayers minus forsaken ones",
-    "faithLostTitle": "They have given up on the gods and rarely pray. Help them unasked to win them back.",
+    "faith": "devotion {faith}",
+    "faithTitle": "Answered calls minus forsaken ones",
+    "faithLostTitle": "They have given up on the machine and rarely call. Help them unasked to win them back.",
     "blessed": "blessed",
-    "lostFaith": "lost faith",
+    "lostFaith": "lost devotion",
     "despairing": "despairing",
     "sick": "{count} sick",
     "nextAge": "next: {era} age",
@@ -547,9 +547,9 @@
     "noOneHome": "no one home",
     "insideCount": "{count} inside",
     "emptyTavern": "empty tavern",
-    "noOneInPrayer": "no one in prayer",
+    "noOneInPrayer": "no one at the console",
     "drinkingCount": "{count} drinking",
-    "inPrayerCount": "{count} in prayer",
+    "inPrayerCount": "{count} at the console",
     "day": "day",
     "night": "night",
     "role": {
@@ -560,7 +560,7 @@
       "guest": "guest",
       "stranger": "stranger",
       "patron": "regular",
-      "worshipper": "worshipper",
+      "worshipper": "acolyte",
       "brewer": "brewer",
       "priest": "priest"
     },
@@ -611,15 +611,15 @@
     },
     "temple": {
       "kind": {
-        "animism": "a stone shrine to the spirits",
-        "polytheism": "a temple of many gods",
-        "monotheism": "a sanctified house of the one god",
+        "animism": "a stone shrine to the old spirits",
+        "polytheism": "a temple of many daemons",
+        "monotheism": "a sanctified house of the One Model",
         "philosophical": "a hall of contemplation",
         "secular": "a civic hall of remembrance",
-        "fallback": "a place of worship"
+        "fallback": "a place of devotion"
       },
       "adherents": "{count} of the faith",
-      "atAltar": "{count} at the altar",
+      "atAltar": "{count} at the console",
       "nearbyCount": "{count} nearby"
     }
   },

@@ -45,7 +45,7 @@ describe('temple scene text', () => {
   it('words the subtitle in English and keeps the faith name', () => {
     const ctx = resolveTempleScene(worldWith({}), scene)
     expect(ctx?.title).toBe('Hearth')
-    expect(ctx?.subtitle).toBe('a stone shrine to the spirits · 2 of the faith · 2 at the altar · 0 nearby')
+    expect(ctx?.subtitle).toBe('a stone shrine to the old spirits · 2 of the faith · 2 at the console · 0 nearby')
   })
 
   it('reads the kind in any letter case the simulation sends', async () => {
