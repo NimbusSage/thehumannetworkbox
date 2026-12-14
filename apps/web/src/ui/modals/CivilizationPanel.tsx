@@ -1,7 +1,8 @@
+import { worldEra, supportedEra } from '../../shared/world-era'
+import { emblem } from '../../game/model/heraldry'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { WorldState } from '../../shared/types'
 import type { LineageStrategy } from '../../simulation/sandbox'
-import { Modal, ModalHeader } from './Modal'
 import { askConfirm } from '../../shared/confirm'
 import { personName } from '../../shared/personName'
 import { normalizeLineageEras } from '../../shared/lineageEras'
@@ -98,6 +99,39 @@ function hasEnterableBuilding(world: WorldState, kinds: ReadonlySet<string>, lin
   // resolver's lineage-centroid fallback. Only an explicitly ruined record
   // suppresses that legacy path.
   return matching.length === 0 || matching.some((building) => getBuildingState(building).isOperational)
+}
+
+function titled(name: string, title?: string) {
+  if (title === 'queen') return t('dialogs.civ.nations.queen') + ' ' + name
+  if (title === 'king') return t('dialogs.civ.nations.king') + ' ' + name
+  return name
+}
+
+function DivineMemory({ world, lineage }: { world: WorldState; lineage: string }) {
+  const memories = world.faith?.encounters?.[lineage]
+  if (!memories?.length) return null
+  const score = world.faith?.by_lineage[lineage] ?? 0
+  return (
+    <details className="civ-memory">
+      <summary>
+        {t('dialogs.civ.religions.heading')} ·{' '}
+        {t(
+          score > 0
+            ? 'dialogs.civ.nations.devoted'
+            : score < 0
+              ? 'dialogs.civ.nations.wary'
+              : 'dialogs.civ.nations.unsure',
+        )}{' '}
+        ({score > 0 ? '+' : ''}
+        {score})
+      </summary>
+      {memories.map(([tick, kind], i) => (
+        <div key={i}>
+          {compactDate(tick).year} · {t(`dialogs.civ.nations.${kind}`)}
+        </div>
+      ))}
+    </details>
+  )
 }
 
 const TRAIT_KEY: Record<'warlike' | 'peaceful' | 'diplomat' | 'builder' | 'pious', MessageKey> = {
@@ -272,13 +306,15 @@ function headlineText(text: string): string {
   return plain === text ? text : plain.charAt(0).toLocaleUpperCase() + plain.slice(1)
 }
 
-export function CivStatsModal({ world, onClose, onGuide }: Props) {
+export function CivilizationPanel({ world, onClose, onGuide }: Props) {
   const [guidanceBusy, setGuidanceBusy] = useState<Record<string, boolean>>({})
   const [guidanceResult, setGuidanceResult] = useState<Record<string, string>>({})
   const [showAllCampaigns, setShowAllCampaigns] = useState(false)
   const lineages = world.lineage_sizes ?? []
+  const largest = lineages.reduce((n, l) => Math.max(n, l.count), 1)
   const lineageNames = world.lineage_names ?? {}
   const lineageEras = normalizeLineageEras(world.lineage_eras)
+  const displayedEra = worldEra(world)
   const eraProgress = new Map((world.lineage_era_progress ?? []).map((p) => [p.lineage_id, p]))
   const currencies = (world.lineage_currencies ?? {}) as Record<string, string>
   const governments = world.governments ?? []
@@ -438,8 +474,7 @@ export function CivStatsModal({ world, onClose, onGuide }: Props) {
   }
 
   return (
-    <Modal open onClose={onClose} className="civ-modal" title={t('dialogs.civ.title')} hideTitle>
-      <ModalHeader title={t('dialogs.civ.title')} onClose={onClose} closeLabel={t('dialogs.civ.close')} />
+    <div className="civilization-panel">
       {world.cosmos && (
         <div className="civ-calendar">
           <div className="civ-cal-item">
@@ -464,15 +499,13 @@ export function CivStatsModal({ world, onClose, onGuide }: Props) {
             <span className="civ-cal-label">{t('dialogs.civ.calendar.season')}</span>
             <span className="civ-cal-value">{seasonWord(world.season)}</span>
           </div>
-          {world.current_era && (
+          {displayedEra && (
             <>
               <span className="civ-cal-sep" aria-hidden="true" />
               <div className="civ-cal-item">
                 <span className="civ-cal-label">{t('dialogs.civ.calendar.worldTech')}</span>
                 <span className="civ-cal-value">
-                  {world.current_era === 'genesis'
-                    ? t('panels.footer.eras.genesis')
-                    : eraWord(world.current_era)}
+                  {displayedEra === 'genesis' ? t('panels.footer.eras.genesis') : eraWord(displayedEra)}
                 </span>
               </div>
             </>
@@ -527,24 +560,56 @@ export function CivStatsModal({ world, onClose, onGuide }: Props) {
                       <tr key={l.id} role="row">
                         <td role="cell" data-label={t('dialogs.civ.lineages.name')}>
                           {lineageById(l.id)}
+                          {!gov && <DivineMemory world={world} lineage={l.id} />}
                         </td>
                         <td role="cell" data-label={t('dialogs.civ.lineages.era')}>
-                          {ERA_EMOJI[era] ?? ''} {eraWord(era)}
+                          {ERA_EMOJI[era] ?? ''} {eraWord(progress ? supportedEra(progress) : era)}
                         </td>
                         <td role="cell" data-label={t('dialogs.civ.lineages.pop')}>
-                          {formatNumber(l.count)}
+                          <div className="tribe-population">
+                            <span>{formatNumber(l.count)}</span>
+                            <div aria-hidden="true" className="pixel-track">
+                              <i style={{ width: (100 * l.count) / largest + '%' }} />
+                            </div>
+                          </div>
                         </td>
                         <td role="cell" data-label={t('dialogs.civ.lineages.next')}>
                           {progress?.next_era ? (
                             <div className="civ-era-progress">
                               <span className={progress.ready ? 'civ-era-ready' : 'civ-era-next'}>
-                                {eraWord(progress.next_era)}
+                                {eraWord(progress.next_historical_era ?? progress.next_era)}
+                                {progress.next_discovery && (
+                                  <>
+                                    {' '}
+                                    · {progress.known.includes(progress.next_discovery) ? '✓' : '◇'}{' '}
+                                    {discoveryWord(progress.next_discovery)}
+                                  </>
+                                )}
                               </span>
+                              {progress.next_historical_era && (
+                                <span className="civ-era-gate">→ {eraWord(progress.next_era)}</span>
+                              )}
                               {!worldPopulationReady && (
                                 <span className="civ-era-gate">
                                   {t('dialogs.civ.lineages.worldPopulation', {
                                     current: formatNumber(worldPopulation),
                                     required: formatNumber(worldPopulationRequired),
+                                  })}
+                                </span>
+                              )}
+                              {progress.infrastructure_missing?.map((item) => (
+                                <span key={item} className="civ-era-gate">
+                                  ◇{' '}
+                                  {hasMessage(`panels.infrastructure.${item}`)
+                                    ? t(`panels.infrastructure.${item}` as MessageKey)
+                                    : buildingKindWord(item)}
+                                </span>
+                              ))}
+                              {!!progress.stay_remaining && (
+                                <span className="civ-era-gate">
+                                  ◷{' '}
+                                  {t('panels.infrastructure.days', {
+                                    count: formatNumber(Math.ceil(progress.stay_remaining / 600)),
                                   })}
                                 </span>
                               )}
@@ -801,6 +866,7 @@ export function CivStatsModal({ world, onClose, onGuide }: Props) {
                     {t('dialogs.civ.governments.treasury', { amount: formatNumber(g.treasury) })}
                   </span>
                 )}
+                <DivineMemory world={world} lineage={g.lineage_id} />
                 {g.laws && g.laws.length > 0 && (
                   <div className="civ-row-laws">
                     {g.laws.map((l) => (
@@ -916,11 +982,17 @@ export function CivStatsModal({ world, onClose, onGuide }: Props) {
               return (
                 <div key={nation.id} className="civ-row civ-nation">
                   <span className="civ-row-head">
-                    <span
+                    <svg
                       className="civ-nation-swatch"
-                      style={{ background: nationColour(nation.colour) }}
+                      viewBox="0 0 9 7"
+                      style={{ background: nationColour(nation.colour), width: 27, height: 21 }}
+                      shapeRendering="crispEdges"
                       aria-hidden="true"
-                    />
+                    >
+                      {emblem('nation-' + nation.id).map(([x, y]) => (
+                        <rect key={x + y * 5} x={x + 2} y={y + 1} width={1} height={1} fill="#f2d36b" />
+                      ))}
+                    </svg>
                     {nation.name}
                   </span>
                   <span className="civ-row-sub">
@@ -930,7 +1002,7 @@ export function CivStatsModal({ world, onClose, onGuide }: Props) {
                   {nation.sovereign && (
                     <span className="civ-row-sub">
                       {t('dialogs.civ.nations.ruler', {
-                        name: nation.sovereign.name,
+                        name: titled(nation.sovereign.name, nation.sovereign.title),
                         house: nation.sovereign.house,
                       })}
                       {nation.sovereign.generation > 1
@@ -949,6 +1021,19 @@ export function CivStatsModal({ world, onClose, onGuide }: Props) {
                       percent: formatNumber(Math.round(nation.cohesion * 100)),
                     })}
                   </span>
+                  {!!nation.sovereign?.predecessors?.length && (
+                    <details className="civ-memory">
+                      <summary>
+                        {t('dialogs.civ.nations.past')} · {nation.sovereign.predecessors.length}
+                      </summary>
+                      {nation.sovereign.predecessors.map((r, i) => (
+                        <div key={i}>
+                          {compactDate(r.since).year} – {compactDate(r.until).year} ·{' '}
+                          {titled(r.name, r.title)} · {r.house}
+                        </div>
+                      ))}
+                    </details>
+                  )}
                   {(nation.claims ?? []).map((claim) => (
                     <span
                       key={`claim-${claim.on}`}
@@ -1282,6 +1367,6 @@ export function CivStatsModal({ world, onClose, onGuide }: Props) {
           )}
         </div>
       </div>
-    </Modal>
+    </div>
   )
 }

@@ -1,6 +1,8 @@
+import { supportedEra } from '../../../../shared/world-era'
+import { eraWord } from '../../../../shared/era-words'
 import type { WorldState } from '../../../../shared/types'
 import { t, type MessageKey } from '../../../../i18n'
-import { PERIL_HELP, remainingLine } from '../../../model/tribe-peril'
+import { remainingLine } from '../../../model/tribe-peril'
 import { townRoleWord } from '../../../model/town-role'
 import type { LabelPresence } from '../../label-presence'
 import { TILE } from '../../../model/palette'
@@ -40,6 +42,10 @@ export function collectSettlementLabels(
   const MARGIN = 6
   const lineageNames = world.lineage_names ?? {}
   const perilBy = new Map((world.tribes_in_peril ?? []).map((p) => [p.lineage_id, p]))
+  const eraAt = new Map<string, string>()
+  if (zoom >= 2) {
+    for (const row of world.lineage_era_progress ?? []) eraAt.set(row.lineage_id, eraWord(supportedEra(row)))
+  }
   const roleAt = new Map<string, string | null>()
   if (zoom >= ROLE_ZOOM)
     for (const town of world.towns ?? [])
@@ -62,12 +68,11 @@ export function collectSettlementLabels(
       x: (cx - ox) * TILE,
       y: (cy - oy) * TILE,
       title,
-      // Zoomed out to the world, the warning keeps to how many are left; the reason waits for a closer look.
       sub: peril
-        ? zoom < 0.68
-          ? `⚠ ${remainingLine(peril.population)}`
-          : `⚠ ${remainingLine(peril.population)} · ${t(PERIL_HELP[peril.cause].reason)}`
-        : (roleAt.get(`${cx},${cy}`) ?? ''),
+        ? zoom < 1
+          ? `⚠ ${peril.population}`
+          : `⚠ ${remainingLine(peril.population)}`
+        : (eraAt.get(s.lineage_id) ?? roleAt.get(`${cx},${cy}`) ?? ''),
       major,
       rank,
       alpha: peril ? 1 : fade,

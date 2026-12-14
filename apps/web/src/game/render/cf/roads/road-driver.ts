@@ -29,7 +29,14 @@ import {
   roadStyleOfCode,
   type RoadStyle,
 } from './road-art'
-import { CODE_CORNERS, CODE_KIND_SHIFT, CODE_STYLE_SHIFT, tileBlock, type RoadCells } from './road-tiling'
+import {
+  CODE_PLAZA_SHIFT,
+  CODE_CORNERS,
+  CODE_KIND_SHIFT,
+  CODE_STYLE_SHIFT,
+  tileBlock,
+  type RoadCells,
+} from './road-tiling'
 import { PLANNED_BRIDGE, tradePaths, type TradePathPlanner } from '../../trade-paths'
 
 const SPEC_JOIN_SIM = 1
@@ -49,7 +56,12 @@ export function resolveCell(sim: number, plan: number, baseStyle: number): numbe
     return (planStyle << 8) | ((sim === ROAD_CANAL ? ROAD_BRIDGE : ROAD_TRACK) << 4) | SPEC_JOIN_PLANNED
   }
   if (sim === ROAD_BRIDGE) return (baseStyle << 8) | (sim << 4) | SPEC_JOIN_SIM
-  if (plan !== 0) return (planStyle << 8) | ((plan & PLANNED_BRIDGE ? ROAD_BRIDGE : ROAD_TRACK) << 4) | both
+  if (plan !== 0)
+    return (
+      ((sim === ROAD_TRACK ? Math.max(baseStyle, planStyle) : planStyle) << 8) |
+      ((plan & PLANNED_BRIDGE ? ROAD_BRIDGE : ROAD_TRACK) << 4) |
+      both
+    )
   if (sim === ROAD_TRACK) return (baseStyle << 8) | (sim << 4) | both
   return -1
 }
@@ -87,7 +99,11 @@ function lookOf(code: number): Look {
     return { key: railCellKey(vertical), paint: (ctx) => paintRailCell(ctx, vertical) }
   }
   if (kind === ROAD_CANAL) return { key: canalCellKey(orth), paint: (ctx) => paintCanalCell(ctx, orth) }
-  return { key: roadCellKey(cellStyle, mask), paint: (ctx) => paintRoadCell(ctx, cellStyle, mask) }
+  const plaza = code >>> CODE_PLAZA_SHIFT
+  return {
+    key: roadCellKey(cellStyle, mask, plaza),
+    paint: (ctx) => paintRoadCell(ctx, cellStyle, mask, plaza),
+  }
 }
 
 export function stationCells(

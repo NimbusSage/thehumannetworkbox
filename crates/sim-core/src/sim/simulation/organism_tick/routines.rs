@@ -47,7 +47,9 @@ impl Simulation {
                 DORMANT_ROUTINE_EVERY - idx as u64 % DORMANT_ROUTINE_EVERY,
             )
         {
+            self.respond_locally(idx);
             self.assign_family_outing(idx, spatial, org_idx_by_id);
+            self.practice_trade(idx, spatial);
             self.assign_working_day(idx);
             self.assign_daily_work(idx);
             self.assign_service(idx);

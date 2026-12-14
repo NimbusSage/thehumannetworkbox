@@ -198,6 +198,12 @@ pub struct SaveState {
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub(super) lineage_era_since: HashMap<crate::intern::Sym, u64>,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub(super) infrastructure_loss_since: HashMap<crate::intern::Sym, u64>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub(super) recovery_ceiling: HashMap<crate::intern::Sym, crate::sim::era::Era>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub(super) historical_eras: HashMap<crate::intern::Sym, crate::sim::era::history::Progress>,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     pub(super) lineage_branches:
         HashMap<crate::intern::Sym, crate::sim::simulation::era_branches::LineageBranchSave>,
     /// Network companies (slice 1). Old saves load with none.

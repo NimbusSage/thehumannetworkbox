@@ -125,6 +125,33 @@ pub(super) fn tick_age_stages(sim: &mut Simulation) {
             org.joy_ticks = (org.joy_ticks + 50).min(1200);
         }
         if stage == AgeStage::Teen && !org.attributes.contains("milestone:teen") {
+            // Only stories older than the listener count as inherited memories.
+            if let Some((_, kind)) = sim
+                .prayers
+                .encounters
+                .get(org.lineage_id.as_str())
+                .and_then(|stories| stories.iter().find(|(when, _)| *when < org.birth_tick))
+            {
+                let (story, trust) = match kind.as_str() {
+                    "harm" => ("the elders say the sky brought us pain", -0.12),
+                    "forsaken" => ("our elders prayed once and heard nothing", -0.05),
+                    "revived" => ("the elders saw the dead return", 0.15),
+                    "gift" => ("the elders tell of gifts from the sky", 0.08),
+                    _ => ("the elders say a prayer saved our people", 0.1),
+                };
+                let change = if org.traits.curiosity > org.traits.social_tendency {
+                    trust * 0.5
+                } else {
+                    trust
+                };
+                org.piety = (org.piety + change).clamp(0., 1.);
+                org.memories.insert(
+                    MemoryEntry::new(MemoryKind::Fact, story, tick)
+                        .with_salience(0.85)
+                        .with_emotion(if trust > 0. { 1 } else { -1 }),
+                );
+                org.log_life_rel(tick, "learned", story.into(), None, None);
+            }
             org.attributes.insert("milestone:teen".to_string());
             org.memories.insert(
                 MemoryEntry::new(
@@ -173,7 +200,121 @@ pub(crate) fn workshop_pull(kind: BuildingKind) -> Option<Specialty> {
     })
 }
 
+fn travelling_for_work(land: &crate::sim::civ::land::land_memory::LandMemory, id: &str) -> bool {
+    land.migrations.iter().any(|m| {
+        m.cause == crate::sim::civ::society::migration::MigrationCause::Work
+            && m.members.iter().any(|member| member == id)
+    })
+}
+
+/// Fill missing essential trades before routine apprenticeships. Leave the
+/// specialty empty for independent adults so they can still take up a trade.
+fn staff_projects(sim: &mut Simulation) {
+    use crate::organism::skills::{Skill, HANDY, SKILLED};
+    // A practising healer can qualify once the town has medical training.
+    for o in &mut sim.organisms {
+        if o.specialty.as_deref() == Some("healer")
+            && can_work_on_construction(o)
+            && o.aspiration != "wanderer"
+            && o.skills.level(Skill::Healing) >= SKILLED
+            && sim
+                .lineage_eras
+                .get(&o.lineage_id)
+                .is_some_and(|era| *era >= Specialty::Doctor.era_unlock())
+        {
+            o.specialty = Some("doctor".into());
+            o.think("I can finally practise as a doctor", sim.tick_count);
+            push_event(
+                &mut sim.events,
+                sim.tick_count,
+                "specialty",
+                &o.name,
+                "qualified as a doctor through practice",
+            );
+        }
+    }
+    let mut needs = HashMap::<_, (bool, bool)>::default();
+    for b in &sim.buildings {
+        let Some(owner) = b.owner_lineage else { continue };
+        if !b.decorative && !b.is_complete() && !b.is_ruined() {
+            needs.entry(owner).or_default().0 = true;
+        } else if b.is_operational()
+            && matches!(workshop_pull(b.kind), Some(Specialty::Doctor | Specialty::Healer))
+        {
+            needs.entry(owner).or_default().1 = true;
+        }
+    }
+    for o in sim.organisms.iter().filter(|o| o.alive && o.infection > 0.2) {
+        needs.entry(o.lineage_id).or_default().1 = true;
+    }
+    for o in sim
+        .organisms
+        .iter()
+        .filter(|o| o.alive && o.age_stage() == AgeStage::Adult)
+    {
+        if let Some((build, care)) = needs.get_mut(&o.lineage_id) {
+            match o.specialty.as_deref() {
+                Some("builder" | "carpenter" | "mason" | "engineer") => *build = false,
+                Some("doctor" | "healer") => *care = false,
+                _ => {}
+            }
+        }
+    }
+    // Offer vacancies to independent adults first.
+    for retrain in [false, true] {
+        for o in &mut sim.organisms {
+            if o.specialty.is_some() != retrain
+                || travelling_for_work(&sim.land, o.id.as_str())
+                || o.aspiration == "wanderer"
+                || !can_work_on_construction(o)
+            {
+                continue;
+            }
+            let Some((build, care)) = needs.get_mut(&o.lineage_id) else {
+                continue;
+            };
+            let era = sim
+                .lineage_eras
+                .get(&o.lineage_id)
+                .copied()
+                .unwrap_or(Era::PreStone);
+            if era < Era::Stone {
+                continue;
+            }
+            // Protect essential workers and let a second trade grow out of practice.
+            if retrain
+                && matches!(
+                    o.specialty.as_deref(),
+                    Some("builder" | "carpenter" | "mason" | "engineer" | "doctor" | "healer")
+                )
+            {
+                continue;
+            }
+            let willing = |skill| !o.skills.dreads(skill) && (!retrain || o.skills.level(skill) >= HANDY);
+            let job = if *care && willing(Skill::Healing) && o.infection < 0.1 && o.health > 0.4 {
+                *care = false;
+                if era >= Specialty::Doctor.era_unlock() {
+                    Specialty::Doctor
+                } else {
+                    Specialty::Healer
+                }
+            } else if *build && willing(Skill::Building) {
+                *build = false;
+                Specialty::Builder
+            } else {
+                continue;
+            };
+            let story = match o.specialty.replace(job.name().to_owned()) {
+                Some(old) => format!("left work as a {old} to become a {} for the town", job.name()),
+                None => format!("became a {}", job.name()),
+            };
+            push_event(&mut sim.events, sim.tick_count, "specialty", &o.name, &story);
+        }
+    }
+}
+
 pub(super) fn tick_specialties(sim: &mut Simulation) {
+    staff_projects(sim);
     let era_map = sim.lineage_eras.clone();
 
     let workshops: Vec<(f32, f32, Option<String>, Specialty)> = sim
@@ -197,7 +338,12 @@ pub(super) fn tick_specialties(sim: &mut Simulation) {
         .iter()
         .enumerate()
         .filter_map(|(i, o)| {
-            if o.alive && o.age_stage() == AgeStage::Adult && o.specialty.is_none() {
+            if o.alive
+                && o.age_stage() == AgeStage::Adult
+                && o.specialty.is_none()
+                && o.aspiration != "wanderer"
+                && !travelling_for_work(&sim.land, o.id.as_str())
+            {
                 Some((
                     i,
                     o.x,
@@ -327,6 +473,7 @@ pub(super) fn tick_merchant_drift(sim: &mut Simulation) {
         let org = &sim.organisms[i];
         if !org.alive
             || org.age_stage() != AgeStage::Adult
+            || travelling_for_work(&sim.land, org.id.as_str())
             || org.traits.social_tendency < MERCHANT_DRIFT_SOCIAL
         {
             continue;
@@ -370,23 +517,53 @@ pub(super) fn tick_merchant_drift(sim: &mut Simulation) {
 /// How far a teen can be from a working parent and still learn their trade.
 const APPRENTICE_REACH: f32 = 20.0;
 
-/// Teens take up the trade of a working parent who lives within reach. A
-/// teen with no trade of their own looks at their parents each pass, and
-/// with a chance joins the nearer parent's trade, logged in their biography.
+/// Prefer a nearby parent. Otherwise a skilled local elder can show a
+/// teenager a trade in person, once per elder per round.
 pub(super) fn tick_apprenticeships(sim: &mut Simulation) {
+    use crate::organism::skills::{self, Skill};
+    let mut teaching = std::collections::HashSet::new();
     let tick = sim.tick_count;
     for i in 0..sim.organisms.len() {
         let teen = &sim.organisms[i];
-        if !teen.alive || teen.age_stage() != AgeStage::Teen || teen.specialty.is_some() {
+        if !teen.alive
+            || teen.age_stage() != AgeStage::Teen
+            || teen.specialty.is_some()
+            || teen.aspiration == "wanderer"
+        {
             continue;
         }
         let (tx, ty) = (teen.x, teen.y);
         let parent_id = teen.parent_id.clone();
         let father_id = teen.father_id.clone();
+        let mut mentor = None;
         let mut best: Option<(f32, usize)> = None;
         for (j, k) in sim.organisms.iter().enumerate() {
             let is_parent = k.id == parent_id || father_id.as_deref() == Some(k.id.as_str());
-            if j == i || !k.alive || !is_parent || k.specialty.is_none() {
+            if j == i || !k.alive || k.specialty.is_none() {
+                continue;
+            }
+            if !is_parent {
+                let distance = (k.x - tx).abs() + (k.y - ty).abs();
+                if distance <= 4.0
+                    && k.lineage_id == teen.lineage_id
+                    && k.age_stage() == AgeStage::Elder
+                    && !teaching.contains(&j)
+                    && mentor.is_none_or(|(d, _, _)| distance < d)
+                {
+                    let skill = match k.specialty.as_deref() {
+                        Some("doctor" | "healer") => Skill::Healing,
+                        Some("builder" | "mason" | "carpenter") => Skill::Building,
+                        Some("farmer") => Skill::Farming,
+                        Some("smith" | "baker") => Skill::Crafting,
+                        _ => continue,
+                    };
+                    if k.skills.level(skill) >= skills::SKILLED
+                        && !teen.skills.dreads(skill)
+                        && k.skills.level(skill) > teen.skills.level(skill) + 0.05
+                    {
+                        mentor = Some((distance, j, skill));
+                    }
+                }
                 continue;
             }
             if !matches!(k.age_stage(), AgeStage::Adult | AgeStage::Elder) {
@@ -400,7 +577,27 @@ pub(super) fn tick_apprenticeships(sim: &mut Simulation) {
                 best = Some((d, j));
             }
         }
-        let Some((_, j)) = best else { continue };
+        let j = if let Some((_, j)) = best {
+            j
+        } else if let Some((_, j, skill)) = mentor {
+            let before = teen.skills.level(skill);
+            let gain = skills::watching_gain(
+                before,
+                sim.organisms[j].skills.level(skill),
+                skills::aptitude(
+                    teen.age_stage(),
+                    teen.traits.memory_strength,
+                    teen.traits.curiosity,
+                ),
+            );
+            sim.organisms[i].skills.set(skill, before + gain);
+            sim.organisms[j].think("passing on my trade", tick);
+            sim.lessons_watched += 1;
+            teaching.insert(j);
+            j
+        } else {
+            continue;
+        };
         let trade = sim.organisms[j].specialty.clone().unwrap_or_default();
         let parent_name = sim.organisms[j].name.clone();
         let parent_id = sim.organisms[j].id;
@@ -667,6 +864,96 @@ mod apprentice_tests {
     }
 
     #[test]
+    fn older_encounters_shape_belief_once_when_coming_of_age() {
+        for (kind, positive) in [("harm", false), ("answered", true)] {
+            let mut sim = Simulation::new(8);
+            sim.tick_count = 10;
+            sim.adjust_faith("lin", 1, kind);
+            let mut teen = person("teen", 3000, 10., 10.);
+            teen.birth_tick = 100;
+            teen.piety = 0.5;
+            sim.organisms = vec![teen];
+            sim.tick_count = 3100;
+            tick_age_stages(&mut sim);
+            let belief = sim.organisms[0].piety;
+            assert_ne!(belief, 0.5);
+            assert_eq!(belief > 0.5, positive);
+            tick_age_stages(&mut sim);
+            assert_eq!(sim.organisms[0].piety, belief);
+        }
+    }
+
+    #[test]
+    fn a_practised_neighbor_changes_careers_then_qualifies() {
+        use crate::organism::skills::{Skill, HANDY, SKILLED};
+        let mut sim = Simulation::new(3);
+        sim.buildings.clear();
+        sim.lineage_eras.insert("lin".into(), Era::Stone);
+        let mut worker = person("neighbor", 6000, 10.0, 10.0);
+        worker.specialty = Some("baker".into());
+        let mut patient = person("patient", 6000, 11.0, 10.0);
+        patient.infection = 0.45;
+        patient.aspiration = "wanderer".into();
+        sim.organisms = vec![worker, patient];
+        staff_projects(&mut sim);
+        assert_eq!(sim.organisms[0].specialty.as_deref(), Some("baker"));
+        sim.organisms[0].skills.set(Skill::Healing, HANDY);
+        staff_projects(&mut sim);
+        assert_eq!(sim.organisms[0].specialty.as_deref(), Some("healer"));
+        sim.lineage_eras.insert("lin".into(), Era::Renaissance);
+        staff_projects(&mut sim);
+        assert_eq!(sim.organisms[0].specialty.as_deref(), Some("healer"));
+        sim.organisms[0].skills.set(Skill::Healing, SKILLED);
+        staff_projects(&mut sim);
+        assert_eq!(sim.organisms[0].specialty.as_deref(), Some("doctor"));
+    }
+
+    #[test]
+    fn a_wanderer_can_stay_independent_even_when_the_clan_needs_staff() {
+        let mut sim = Simulation::new(5);
+        let mut free = person("free", 6000, 10.0, 10.0);
+        free.aspiration = "wanderer".into();
+        sim.organisms = vec![free];
+        sim.lineage_eras.insert("lin".into(), Era::Stone);
+        sim.buildings.push(Building::new(
+            1,
+            BuildingKind::House,
+            10,
+            10,
+            Some("lin".into()),
+            0,
+        ));
+        for _ in 0..50 {
+            tick_specialties(&mut sim);
+        }
+        assert!(sim.organisms[0].specialty.is_none());
+    }
+
+    #[test]
+    fn staff_only_missing_trades_and_leave_room_for_free_adults() {
+        let mut sim = Simulation::new(3);
+        sim.buildings.clear();
+        sim.organisms = (0..4)
+            .map(|i| person(&format!("p{i}"), 6000, 10.0, 10.0))
+            .collect();
+        sim.lineage_eras.insert("lin".into(), Era::Renaissance);
+        sim.organisms[3].infection = 0.4;
+        sim.buildings.push(Building::new(
+            1,
+            BuildingKind::House,
+            10,
+            10,
+            Some("lin".into()),
+            0,
+        ));
+        staff_projects(&mut sim);
+        staff_projects(&mut sim);
+        assert_eq!(sim.organisms[0].specialty.as_deref(), Some("doctor"));
+        assert_eq!(sim.organisms[1].specialty.as_deref(), Some("builder"));
+        assert!(sim.organisms[2].specialty.is_none());
+    }
+
+    #[test]
     fn a_teen_takes_up_the_trade_of_a_working_parent_nearby() {
         let mut sim = Simulation::new(8);
         sim.organisms.clear();
@@ -688,6 +975,31 @@ mod apprentice_tests {
             .life_log
             .iter()
             .any(|e| e.text.contains("apprenticed to parent")));
+    }
+
+    #[test]
+    fn an_elder_teaches_one_local_apprentice_and_defers_to_parents() {
+        use crate::organism::skills::Skill;
+        let mut sim = Simulation::new(8);
+        let mut elder = person("elder", 8000, 10.0, 10.0);
+        elder.specialty = Some("builder".into());
+        elder.skills.set(Skill::Building, 0.9);
+        let mut parent = person("mum", 6000, 17.0, 10.0);
+        parent.specialty = Some("baker".into());
+        let mut child = person("child", 3000, 10.0, 10.0);
+        child.parent_id = "mum".into();
+        sim.organisms = vec![
+            elder,
+            parent,
+            child,
+            person("a", 3000, 11.0, 10.0),
+            person("b", 3000, 12.0, 10.0),
+        ];
+        tick_apprenticeships(&mut sim);
+        assert_eq!(sim.organisms[2].specialty.as_deref(), Some("baker"));
+        assert_eq!(sim.organisms[3].specialty.as_deref(), Some("builder"));
+        assert!(sim.organisms[3].skills.level(Skill::Building) > 0.0);
+        assert!(sim.organisms[4].specialty.is_none());
     }
 
     #[test]

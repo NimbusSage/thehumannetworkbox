@@ -466,10 +466,19 @@ impl Simulation {
                     || self.grid.ice_beside(at.0, at.1).is_some());
             match pursuit {
                 Pursuit::Step(_) if water_here => pursued = Some((9, "drinking at the water's edge")),
-                Pursuit::Step(action) => pursued = Some((action, intent.thought)),
+                Pursuit::Step(action) => {
+                    pursued = Some((
+                        action,
+                        if o.shift.is_some() {
+                            "walking to my shift"
+                        } else {
+                            intent.thought
+                        },
+                    ))
+                }
                 Pursuit::Arrived(Some(action)) if intent.stays => {
                     let settled = action == 17 && o.last_action.map(usize::from) == Some(action);
-                    pursued = Some((if settled { HOLD } else { action }, arrival_thought(action)));
+                    pursued = Some((if settled { HOLD } else { action }, intent.arrival_reason(action)));
                 }
                 Pursuit::Arrived(Some(action)) => {
                     pursued = Some((action, arrival_thought(action)));
@@ -1125,6 +1134,54 @@ impl Simulation {
             return;
         }
         let dormant = sensed_dormant;
+        // Follow an assigned shift between labour beats instead of wandering
+        // off each tick. Danger, urgent needs and player orders take priority.
+        let worker = &self.organisms[f.idx];
+        let destination = worker
+            .journey
+            .as_ref()
+            .filter(|j| {
+                j.description == crate::sim::civ::society::migration::SETTLING
+                    && j.expires_at >= self.tick_count
+            })
+            .map(|j| j.target);
+        if let Some(target) =
+            destination.or_else(|| self.construction_shift.get(&worker.id).map(|&(_, target)| target))
+        {
+            if choice.flight.is_none()
+                && worker.directive_until <= self.tick_count
+                && worker.energy > 0.30
+                && worker.hydration > 0.30
+                && worker.health > 0.35
+                && worker.fear_level < 0.5
+                && !matches!(
+                    choice.thought.as_deref(),
+                    Some("avoiding danger" | "heat dangerous")
+                )
+                && worker
+                    .journey
+                    .as_ref()
+                    .is_none_or(|j| destination.is_some() || j.description.starts_with("going to build a "))
+            {
+                let at_site = (worker.x - target.0 as f32).abs() + (worker.y - target.1 as f32).abs() <= 1.5;
+                let action = if at_site {
+                    Some(HOLD)
+                } else {
+                    worker.dry_way(crate::organism::mind::Purpose::Roam, target, &self.grid)
+                };
+                if let Some(action) = action {
+                    choice.action = action;
+                    choice.thought = None;
+                    choice.origin = if destination.is_some() {
+                        "settlement"
+                    } else {
+                        "construction"
+                    };
+                    choice.plan = None;
+                    choice.mind = crate::organism::mind::IntentOp::Keep;
+                }
+            }
+        }
         let f_holds = choice.action == HOLD;
         f.plan = choice.plan.take();
         if f_holds {

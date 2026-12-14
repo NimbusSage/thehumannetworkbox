@@ -1,3 +1,5 @@
+import { lineageLife } from '../../../../shared/lineageEras'
+import { visibleScenery } from '../../building-draw/scenery'
 import type { SpriteLayer } from 'xipjs'
 import type { Building } from '../../../../shared/types'
 import { TILE } from '../../../model/palette'
@@ -102,10 +104,11 @@ export class BuildingsDriver implements CfDriver {
       this.sigAtlasEpoch = -1
       return true
     }
-    if (this.tiersFor !== world.lineage_eras || this.branchesFor !== world.lineage_branches) {
-      this.tiersFor = world.lineage_eras
+    const localEras = lineageLife(world)
+    if (this.tiersFor !== localEras || this.branchesFor !== world.lineage_branches) {
+      this.tiersFor = localEras
       this.branchesFor = world.lineage_branches
-      this.tiers = lineageEraIndexes(world.lineage_eras, world.lineage_branches)
+      this.tiers = lineageEraIndexes(localEras, world.lineage_branches)
       this.tiersEpoch++
     }
     if (this.culturesFor !== world.nations) {
@@ -169,12 +172,14 @@ export class BuildingsDriver implements CfDriver {
     const cells = this.cells
     // A full page is cleared while baking, which orphans cells fetched earlier in
     // the same pass: collect again once, now that the new cells exist.
+    const scenery = visibleScenery(buildings, f.detail)
     for (let pass = 0; pass < 2; pass++) {
       const epoch = this.atlas.epoch
       vis.length = 0
       cells.length = 0
       for (const b of buildings) {
         if (typeof b.x !== 'number' || typeof b.y !== 'number') continue
+        if (b.decorative && !scenery.has(b.id)) continue
         const lx = b.x - ox
         const ly = b.y - oy
         if (lx < c0 - BUILDING_MARGIN || lx > c1 + BUILDING_MARGIN) continue

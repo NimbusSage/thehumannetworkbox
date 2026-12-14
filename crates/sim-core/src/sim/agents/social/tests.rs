@@ -291,3 +291,87 @@ fn a_challenge_with_nobody_in_reach_leaves_no_trace() {
     assert_eq!(organisms[0].thought, "challenging alone");
     assert_eq!(organisms[0].last_challenged, 500);
 }
+
+#[test]
+fn meals_pass_on_fishing_without_overwriting_local_knowledge() {
+    use crate::organism::skills::Skill;
+    let mut people = vec![
+        test_org("parent", "Ada", "L", 10., 10.),
+        test_org("pupil", "Bea", "L", 11., 10.),
+    ];
+    people[0].age = 2500;
+    people[0].skills.set(Skill::Fishing, 0.8);
+    for _ in 0..6 {
+        people[0].skills.note_spot(Skill::Fishing, (12, 12), true);
+    }
+    people[1].age = 850;
+    let spatial = SpatialIndex::build(&people, 10);
+    let meal = |people: &mut [Organism], tick| {
+        people[0].energy = 1.;
+        people[1].energy = 0.18;
+        assert!(
+            share_food(
+                0,
+                people,
+                &spatial,
+                tick,
+                &mut Default::default(),
+                &mut Vec::new()
+            ) > 0.
+        );
+    };
+    meal(&mut people, 200);
+    assert_eq!(people[1].skills.level(Skill::Fishing), 0.);
+    people[1].father_id = Some(people[0].id.to_string());
+    people[1].danger_memory.insert((12, 12), 0.9);
+    meal(&mut people, 400);
+    assert!(people[1].skills.level(Skill::Fishing) > 0.);
+    assert!(people[1].skills.good_spot(Skill::Fishing).is_none());
+    people[1].danger_memory.clear();
+    meal(&mut people, 600);
+    assert_eq!(people[1].skills.good_spot(Skill::Fishing), Some(((12, 12), 0.2)));
+    people[1].skills.note_spot(Skill::Fishing, (7, 8), true);
+    meal(&mut people, 800);
+    assert_eq!(people[1].skills.good_spot(Skill::Fishing).unwrap().0, (7, 8));
+    people[0].skills.set(Skill::Fishing, 0.99);
+    people[1].skills.set(Skill::Fishing, 0.8999);
+    meal(&mut people, 1000);
+    assert!(people[1]
+        .attributes
+        .contains(&format!("master {}", Skill::Fishing.worker())));
+}
+
+#[test]
+fn a_meal_can_end_a_rivalry_but_one_gift_does_not_erase_a_deep_grudge() {
+    for (trust, forgiven) in [(-0.25, true), (-0.8, false)] {
+        let mut people = vec![
+            test_org("giver", "Ada", "L", 10., 10.),
+            test_org("guest", "Bea", "L", 11., 10.),
+        ];
+        people[0].energy = 1.;
+        people[1].energy = 0.18;
+        people[1].org_trust.insert("giver".into(), trust);
+        let spatial = SpatialIndex::build(&people, 10);
+        assert!(
+            share_food(
+                0,
+                &mut people,
+                &spatial,
+                200,
+                &mut Default::default(),
+                &mut Vec::new()
+            ) > 0.
+        );
+        assert_eq!(
+            people[1]
+                .life_log
+                .iter()
+                .any(|e| e.text.contains("made peace with Ada")),
+            forgiven
+        );
+        assert_eq!(
+            people[1].org_trust["giver"] > crate::sim::agents::relations::RIVAL_TRUST,
+            forgiven
+        );
+    }
+}

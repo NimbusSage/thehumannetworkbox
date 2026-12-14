@@ -7,15 +7,17 @@ import { formatNumber, t } from '../../i18n'
 interface Props {
   /** People alive. */
   population: number
+  limit?: number
   /** People who are sick right now. */
   sick: number
+  showSick?: boolean
 }
 
 /**
  * People in one header chip: the living count, and the sick count beside it when anyone
  * is ill. The tooltip explains both. Renders nothing when there are no people.
  */
-export function PopulationChip({ population, sick }: Props) {
+export function PopulationChip({ population, limit, sick, showSick = true }: Props) {
   if (population <= 0 && sick <= 0) return null
   const milestone = nextPopulationMilestone(population)
   const tip = (
@@ -26,7 +28,12 @@ export function PopulationChip({ population, sick }: Props) {
           <span className="tip-body">
             {t('panels.population.alive', { count: formatNumber(population) })}
           </span>
-          {milestone && (
+          {limit && (
+            <span className="tip-how">
+              {t('panels.population.naturalLimit', { count: formatNumber(limit) })}
+            </span>
+          )}
+          {milestone && (!limit || milestone <= limit) && (
             <span className="tip-how">
               {t('panels.population.milestone', { count: formatNumber(milestone) })}
             </span>
@@ -43,14 +50,14 @@ export function PopulationChip({ population, sick }: Props) {
   )
   return (
     <Tooltip tip={tip}>
-      <span className={clsx('hdr-chip', 'population-badge', sick > 0 && 'has-sick')} tabIndex={0}>
+      <span className={clsx('hdr-chip', 'population-badge', showSick && sick > 0 && 'has-sick')} tabIndex={0}>
         {population > 0 && (
           <>
             <ToolSprite icon="🚶" size={16} />
             {formatNumber(population)}
           </>
         )}
-        {sick > 0 && (
+        {showSick && sick > 0 && (
           <span className="pop-sick">
             <ToolSprite icon="🦠" size={16} />
             {formatNumber(sick)}

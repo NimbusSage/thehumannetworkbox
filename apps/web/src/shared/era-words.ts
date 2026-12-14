@@ -47,6 +47,11 @@ const ERA_KEYS = new Map<string, MessageKey>([
   ['demiurge', 'model.words.era.demiurge'],
   ['pantheon', 'model.words.era.pantheon'],
   ['omega', 'model.words.era.themed.omegaPoint'],
+  // Three eras upstream added after our re-theme; they keep their own names
+  // until they get themed words.
+  ['bloom', 'model.words.era.bloom'],
+  ['confluence', 'model.words.era.confluence'],
+  ['starweave', 'model.words.era.starweave'],
   ['rebirth', 'model.words.era.rebirth'],
   // The fork's themed names for the same eras. Both the stable ids and the
   // themed names resolve to the same themed words, so an era never shows

@@ -69,7 +69,10 @@ impl Simulation {
         self.buildings
             .iter()
             .filter(|b| b.owner_lineage == Some(lineage) && b.is_operational() && b.damage < 0.5)
-            .filter(|b| workshop_pull(b.kind).is_some_and(|s| s.name() == trade))
+            .filter(|b| {
+                workshop_pull(b.kind)
+                    .is_some_and(|s| s.name() == trade || (trade == "doctor" && s.name() == "healer"))
+            })
             .map(|b| {
                 let (fw, fh) = b.kind.footprint();
                 (b.x + fw as i32 / 2, b.y + fh as i32 / 2)
@@ -93,10 +96,15 @@ impl Simulation {
         {
             let o = &self.organisms[idx];
             if !o.alive
+                || o.shift.is_some()
+                || o.visiting.is_some()
                 || o.journey.is_some()
                 || o.wander_target.is_some()
                 || o.fear_level > 0.5
-                || matches!(o.age_stage(), AgeStage::Infant | AgeStage::Child)
+                || matches!(
+                    o.age_stage(),
+                    AgeStage::Infant | AgeStage::Child | AgeStage::Elder
+                )
             {
                 return;
             }
@@ -107,6 +115,16 @@ impl Simulation {
             self.organisms[idx].home_y as i32,
         );
         let Some(trade) = self.organisms[idx].specialty.clone() else {
+            let o = &self.organisms[idx];
+            if in_morning && o.aspiration == "wanderer" && o.energy >= 0.6 && o.hydration >= 0.6 {
+                let destination = (
+                    home.0 + spread(idx, tick, 11, 12),
+                    home.1 + spread(idx, tick, 12, 12),
+                );
+                if self.set_outing_target(idx, destination) {
+                    self.organisms[idx].think("exploring", tick);
+                }
+            }
             return;
         };
         if in_morning {
@@ -115,6 +133,24 @@ impl Simulation {
                 return;
             }
             let lineage = self.organisms[idx].lineage_id;
+            if matches!(trade.as_str(), "doctor" | "healer") && self.organisms[idx].infection < 0.10 {
+                let patient = self
+                    .organisms
+                    .iter()
+                    .filter(|p| p.alive && p.lineage_id == lineage && p.infection > 0.2)
+                    .map(|p| (p.x as i32, p.y as i32))
+                    .filter(|&pos| chebyshev(here, pos) <= WORK_REACH)
+                    .min_by_key(|&pos| chebyshev(here, pos));
+                if let Some(pos) = patient {
+                    if chebyshev(here, pos) <= 1 {
+                        return;
+                    }
+                    if self.set_outing_target(idx, pos) {
+                        self.organisms[idx].think("visiting a sick neighbor", tick);
+                        return;
+                    }
+                }
+            }
             let Some(place) = self.workplace_for(&lineage, &trade, home) else {
                 return;
             };
@@ -178,6 +214,33 @@ mod tests {
     fn morning_tick(idx: usize) -> u64 {
         let base = 3 * DAY_LENGTH + (DAY_LENGTH as f32 * MORNING.0) as u64;
         base + (idx as u64 + 60 - base % 60) % 60
+    }
+
+    #[test]
+    fn a_retired_smith_keeps_the_trade_without_a_morning_shift() {
+        let mut sim = smith_town();
+        let mut forge = Building::new(1, BuildingKind::Forge, 110, 100, Some("clan".into()), 0);
+        forge.condition = 1.;
+        sim.buildings.push(forge);
+        sim.tick_count = morning_tick(0);
+        sim.organisms[0].age = 3500;
+        sim.assign_working_day(0);
+        assert!(sim.organisms[0].wander_target.is_none());
+        assert_eq!(sim.organisms[0].specialty.as_deref(), Some("smith"));
+        sim.organisms[0].age = 2000;
+        sim.assign_working_day(0);
+        assert!(sim.organisms[0].wander_target.is_some());
+    }
+
+    #[test]
+    fn doctor_walks_to_a_sick_neighbor() {
+        let mut sim = smith_town();
+        sim.organisms[0].specialty = Some("doctor".into());
+        sim.organisms[1].infection = 0.6;
+        sim.organisms[1].x = 110.0;
+        sim.tick_count = morning_tick(0);
+        sim.assign_working_day(0);
+        assert_eq!(sim.organisms[0].wander_target, Some((110, 100)));
     }
 
     #[test]

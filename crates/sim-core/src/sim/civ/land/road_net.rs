@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
@@ -763,6 +764,7 @@ impl Simulation {
         self.build_edges();
         self.sync_power_edges();
         self.wear_roads();
+        self.form_footpaths();
         self.road_net.touched();
     }
 
@@ -905,18 +907,26 @@ impl Simulation {
                 continue;
             }
             edge.traffic -= edge.traffic.div_ceil(16);
+            // Industry maintains its main routes even between caravan trips.
+            // They still pay the ordinary stone cost for each surface upgrade.
+            let maintained = edge.complete()
+                && edge.path.len() >= 5
+                && self
+                    .lineage_eras
+                    .get(edge.owner.as_str())
+                    .is_some_and(|era| *era >= Era::Industrial);
             let floor = match edge.grade {
                 2 => PAVED_TRAFFIC / 3,
                 1 => ROAD_TRAFFIC / 3,
                 _ => 0,
             };
-            if edge.grade > 0 && edge.traffic < floor {
+            if !maintained && edge.grade > 0 && edge.traffic < floor {
                 edge.grade -= 1;
                 continue;
             }
             let next = match edge.grade {
-                0 if edge.traffic >= ROAD_TRAFFIC => Some(1),
-                1 if edge.traffic >= PAVED_TRAFFIC => Some(2),
+                0 if maintained || edge.traffic >= ROAD_TRAFFIC => Some(1),
+                1 if maintained || edge.traffic >= PAVED_TRAFFIC => Some(2),
                 _ => None,
             };
             if next.is_some() && edge.complete() {
@@ -1151,6 +1161,71 @@ impl Simulation {
         if changed {
             self.road_net.touched();
         }
+    }
+
+    /// Only a connected run of repeated footsteps breaks the turf. Pressure
+    /// comes from walkers, so a single trail marker cannot create a road.
+    fn form_footpaths(&mut self) {
+        use crate::world::grid::WIDTH;
+        const BUSY: f32 = 0.65;
+        const LIMIT: usize = 24;
+        let mut candidates = Vec::new();
+        for &cell in &self.grid.trail_dirty {
+            let i = cell as usize;
+            if self.grid.road[i] != ROAD_NONE
+                || self.grid.path_trail[i] < BUSY
+                || self.grid.pressure[i] < 0.15
+            {
+                continue;
+            }
+            let (x, y) = ((i % WIDTH) as i32, (i / WIDTH) as i32);
+            if !matches!(
+                self.grid.get(x, y),
+                Tile::Grass | Tile::Sand | Tile::Snow | Tile::Ash
+            ) || self.plantings.contains_key(&cell)
+            {
+                continue;
+            }
+            let neighbors = [
+                (1, 0),
+                (-1, 0),
+                (0, 1),
+                (0, -1),
+                (1, 1),
+                (-1, -1),
+                (1, -1),
+                (-1, 1),
+            ];
+            let connected = neighbors
+                .iter()
+                .filter(|&&(dx, dy)| self.grid.trail_at(x + dx, y + dy, TrailKind::Path) >= TRODDEN)
+                .take(2)
+                .count()
+                == 2;
+            if connected {
+                candidates.push([x, y]);
+            }
+        }
+        if candidates.is_empty() {
+            return;
+        }
+        let mut busy = footprint_cells(self);
+        busy.extend(reserved_tiles(self));
+        busy.extend(self.farms.iter().map(|f| (f.x, f.y)));
+        candidates.retain(|&[x, y]| !busy.contains(&(x, y)));
+        // A reloaded save may visit dirty cells in a different order.
+        candidates.sort_unstable_by_key(|&[x, y]| {
+            (
+                Reverse((self.grid.trail_at(x, y, TrailKind::Path) * 100.) as u32),
+                x,
+                y,
+            )
+        });
+        candidates.truncate(LIMIT);
+        for &[x, y] in &candidates {
+            self.grid.road[WorldGrid::idx(x, y)] = ROAD_TRACK;
+        }
+        wear_cells(self, &candidates);
     }
 
     fn wear_roads(&mut self) {
@@ -1392,6 +1467,29 @@ mod tests {
             sim.grid.road[WorldGrid::idx(x, y)] = ROAD_TRACK;
         }
         sim.road_net.touched();
+    }
+
+    #[test]
+    fn repeated_footsteps_form_a_path_that_fades_without_travel() {
+        let mut sim = world();
+        for x in 78..=82 {
+            sim.grid.set(x, 85, Tile::Grass);
+            sim.grid.road[WorldGrid::idx(x, 85)] = ROAD_NONE;
+            for _ in 0..15 {
+                sim.grid.stamp_pressure(x, 85);
+                sim.grid.leave_trail(x, 85, TrailKind::Path, 0.06);
+            }
+        }
+        sim.grid.set(81, 85, Tile::Water);
+        sim.form_footpaths();
+        assert_eq!(sim.grid.road_at(80, 85), ROAD_TRACK);
+        assert_eq!(sim.grid.road_at(81, 85), ROAD_NONE);
+        assert_eq!(sim.grid.road_at(78, 85), ROAD_NONE);
+        sim.grid.decay_trails_times(500);
+        for _ in 0..WEAR_GONE_PASSES {
+            sim.wear_roads();
+        }
+        assert_eq!(sim.grid.road_at(80, 85), ROAD_NONE);
     }
 
     #[test]

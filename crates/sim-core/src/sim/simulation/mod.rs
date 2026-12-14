@@ -34,6 +34,7 @@ pub mod era_branches;
 mod flocks;
 mod helpers;
 mod herds;
+pub(crate) mod infrastructure;
 mod lineage;
 mod living;
 mod memory;
@@ -79,6 +80,7 @@ pub struct Simulation {
     pub carcasses: Vec<Carcass>,
     pub tick_count: u64,
     pub(crate) population_limit: usize,
+    pub(crate) adaptive_population: bool,
     pub events: VecDeque<Event>,
     pub history: History,
     pub drought: DroughtState,
@@ -122,6 +124,9 @@ pub struct Simulation {
     pub network: crate::sim::network::CompanyState,
     pub lineage_eras: HashMap<crate::intern::Sym, super::era::Era>,
     pub lineage_era_since: HashMap<crate::intern::Sym, u64>,
+    pub(crate) infrastructure_loss_since: HashMap<crate::intern::Sym, u64>,
+    pub(crate) recovery_ceiling: HashMap<crate::intern::Sym, crate::sim::era::Era>,
+    pub(crate) historical_eras: HashMap<crate::intern::Sym, crate::sim::era::history::Progress>,
     pub lineage_branches: HashMap<crate::intern::Sym, era_branches::LineageBranch>,
     /// The highest generation born in each tribe, counted from 1 for the founders.
     pub lineage_generations_reached: HashMap<String, u32>,
@@ -139,6 +144,12 @@ pub struct Simulation {
     /// Thefts, killings and punishments in each tribe (civ/society/crime.rs).
     pub lineage_crime: HashMap<String, crate::sim::civ::society::crime::CrimeTally>,
     pub(crate) lineage_aggregates: HashMap<crate::intern::Sym, LineageAggregate>,
+    /// Current work shift, refreshed every construction beat. A worker's id
+    /// survives population compaction. The target is a walkable site entrance.
+    pub(crate) construction_shift: HashMap<crate::intern::Sym, (Option<u32>, (i32, i32))>,
+    /// Short-lived requests rebuilt each town planning pass. No resources
+    /// or land belong to these until the first worker is available.
+    pub(crate) construction_queue: Vec<crate::sim::civ_tick::WorkRequest>,
     pub buildings: super::buildings::BuildingList,
     pub next_building_id: u32,
     pub governments: HashMap<String, super::government::Government>,
@@ -334,6 +345,7 @@ impl Simulation {
             carcasses: Vec::new(),
             tick_count: 0,
             population_limit: DEFAULT_MAX_POPULATION,
+            adaptive_population: false,
             events: VecDeque::new(),
             history: History::default(),
             drought: DroughtState::default(),
@@ -362,6 +374,9 @@ impl Simulation {
             network: crate::sim::network::CompanyState::default(),
             lineage_eras: HashMap::default(),
             lineage_era_since: HashMap::default(),
+            infrastructure_loss_since: HashMap::default(),
+            recovery_ceiling: HashMap::default(),
+            historical_eras: HashMap::default(),
             lineage_branches: HashMap::default(),
             lineage_generations_reached: HashMap::default(),
             lineage_unrest: HashMap::default(),
@@ -372,6 +387,8 @@ impl Simulation {
             lineage_crafts_ready: false,
             lineage_crime: HashMap::default(),
             lineage_aggregates: HashMap::default(),
+            construction_shift: Default::default(),
+            construction_queue: Vec::new(),
             buildings: Default::default(),
             next_building_id: 1,
             governments: HashMap::default(),
@@ -471,10 +488,28 @@ impl Simulation {
         }
     }
 
-    /// Sets the natural population ceiling for this runtime. Hosted and WASM
+    /// Browser preference. Reconstruct the initial bracket from the loaded
+    /// residents, then expand only in response to player additions, never births.
+    pub fn use_adaptive_population(&mut self) {
+        self.adaptive_population = true;
+        self.population_limit = crate::sim::config::BROWSER_POPULATION;
+        self.accommodate_arrivals();
+    }
+
+    pub(crate) fn accommodate_arrivals(&mut self) {
+        if self.adaptive_population {
+            let used = crate::sim::growth::population_slots_used(&self.organisms);
+            if used > self.population_limit {
+                self.population_limit = (used.div_ceil(500) * 500).min(MAX_POPULATION_LIMIT);
+            }
+        }
+    }
+
+    /// Sets the natural population ceiling for this runtime. Hosted
     /// worlds keep the conservative default; downloadable worlds can opt into
     /// a much larger long game without changing the save format.
     pub fn set_population_limit(&mut self, limit: usize) -> usize {
+        self.adaptive_population = false;
         self.population_limit = limit.clamp(MIN_POPULATION_LIMIT, MAX_POPULATION_LIMIT);
         self.population_limit
     }

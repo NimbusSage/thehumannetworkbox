@@ -2,6 +2,6 @@ use super::EraSpec;
 
 pub const SPEC: EraSpec = EraSpec {
     name: "world-wide-web",
-    discoveries: &["computer", "internet", "satellite"],
+    discoveries: &["radio", "computer", "internet"],
     pop_threshold: 45,
 };

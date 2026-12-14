@@ -1,8 +1,11 @@
+import { VillageScenes } from './village-scenes'
 import { SPRITE_UNTEXTURED, SpriteLayer, TextLayer } from 'xipjs'
 import { TILE } from '../../../model/palette'
 import { drawTradeNetwork2D } from '../../base-parts/trade-network'
+import { drawShuttle } from '../../roads'
 import { drawCart, drawTrain } from '../../era-traffic'
 import { eraTier } from '../../../model/era-tier'
+import { lineageLife } from '../../../../shared/lineageEras'
 import { paintPeopleLabels, type HeldLabel, type PeopleLabelSource } from '../people/people-labels'
 import { PeopleNameLayer } from '../people/people-names'
 import { atmosphereTints, precipitating, writePrecipitation, type Tint } from './atmosphere'
@@ -29,7 +32,7 @@ import {
   paintWaterShimmer,
   paintWaterStars,
 } from './paint-ground'
-import { paintChimneySmoke } from './chimney-smoke'
+import { occupiedHomes, paintChimneySmoke } from './chimney-smoke'
 import { paintDew, dewLevel } from './dew'
 import { paintFallingBlossoms } from './falling-blossoms'
 import { paintFallingLeaves } from './falling-leaves'
@@ -136,6 +139,7 @@ const ZERO_TIMES = (): SectionTimes => ({
  * own: it talks to the engine through a `RenderHost`.
  */
 export class CfOverlayRenderer {
+  private readonly village = new VillageScenes()
   readonly shapes: ShapeAtlas
   readonly glyphs: GlyphSet
   private readonly heat: HeatGrid
@@ -445,10 +449,14 @@ export class CfOverlayRenderer {
       this.paintTrains(this.traffic.asContext(), f)
       this.traffic.end()
     }
+    const homes =
+      animatedKey !== this.smokeKey && f.zoom >= 1.2
+        ? occupiedHomes(f.world.buildings, f.organisms)
+        : undefined
     if (animatedKey !== this.smokeKey) {
       this.smokeKey = animatedKey
       this.smoke.begin(gv)
-      paintChimneySmoke(this.smoke.asContext(), f.bounds, f.ox, f.oy, f.world.buildings, f.t)
+      paintChimneySmoke(this.smoke.asContext(), f.bounds, f.ox, f.oy, f.world.buildings, f.t, homes)
       this.smoke.end()
     }
     lap('roads')
@@ -458,6 +466,7 @@ export class CfOverlayRenderer {
       this.effectsKey = animatedKey
       this.effects.begin(gv)
       paintEffects(this.effects.asContext(), f)
+      this.village.paint(this.effects.asContext(), f, homes)
       paintPower(this.effects.asContext(), f)
       if (f.viewFlags.owners) paintOwners(this.effects.asContext(), f)
       paintEraFlourish(this.effects.asContext(), f, this.eraWatch.active(f.world.tick))
@@ -490,6 +499,7 @@ export class CfOverlayRenderer {
         paintPeopleLabels(this.labels.asContext(), {
           names: this.names,
           people: extras.people,
+          eras: lineageLife(f.world),
           selectedId: extras.selectedId,
           focus: f.focus,
           viewFlags: f.viewFlags,
@@ -536,12 +546,19 @@ export class CfOverlayRenderer {
   private paintTrains(ctx: CanvasRenderingContext2D, f: CfFrame): void {
     const { world, ox, oy, t, bounds } = f
     for (const v of world.vehicles ?? []) {
-      if (v.kind !== 'train' && v.kind !== 'cart') continue
+      if (v.kind !== 'train' && v.kind !== 'cart' && v.kind !== 'automobile') continue
       const x = (v.x - ox + 0.5) * TILE
       const y = (v.y - oy + 0.5) * TILE
-      if (v.x < bounds.c0 - 2 || v.x > bounds.c1 + 2 || v.y < bounds.r0 - 2 || v.y > bounds.r1 + 2) continue
+      if (
+        v.x - ox < bounds.c0 - 2 ||
+        v.x - ox > bounds.c1 + 2 ||
+        v.y - oy < bounds.r0 - 2 ||
+        v.y - oy > bounds.r1 + 2
+      )
+        continue
       const heading = v.next ? ([v.next[0] - v.x, v.next[1] - v.y] as const) : null
-      if (v.kind === 'cart') drawCart(ctx, x, y, heading, (v.cargo ?? 0) > 0, !!v.sailing, t)
+      if (v.kind === 'automobile') drawShuttle(ctx, x, y, heading)
+      else if (v.kind === 'cart') drawCart(ctx, x, y, heading, (v.cargo ?? 0) > 0, !!v.sailing, t)
       else drawTrain(ctx, x, y, heading, eraTier(v.era), !!v.sailing, t)
     }
   }

@@ -1,6 +1,7 @@
 import { isFloatingKind } from '../../../../shared/types'
 import type { OrganismState, PrayerInfo, VehicleInfo } from '../../../../shared/types'
 import type { ViewFlags } from '../../../../state/store'
+import { eraWork } from '../../era-work'
 import { drawWorkActivity, poseLift, workActivity } from '../../activity-visuals'
 import {
   HUMAN_HEIGHT,
@@ -58,6 +59,7 @@ const LABEL_NAME = 1
 const LABEL_THOUGHT = 2
 const LABEL_ACTIVITY = 4
 const LABEL_SEED_EVEN = 8
+const LABEL_CREW = 16
 
 /** Fade names across the overview boundary so the first zoom step does not add every tag at once. */
 export function nameVisibilityAlpha(zoom: number): number {
@@ -73,11 +75,12 @@ export function labelFlagsOf(org: OrganismState): number {
   return labelFlagsFor(org, workActivity(org.thought ?? '', false) !== null)
 }
 
-export function labelFlagsFor(org: OrganismState, working: boolean): number {
+export function labelFlagsFor(org: OrganismState, working: boolean, crew = false): number {
   let f = 0
   if (org.name) f |= LABEL_NAME
   if (org.thought && org.thought !== 'observing') f |= LABEL_THOUGHT
   if (working) f |= LABEL_ACTIVITY
+  if (crew) f |= LABEL_CREW
   if (prayerSeed(org.id) % 2 === 0) f |= LABEL_SEED_EVEN
   return f
 }
@@ -91,6 +94,7 @@ export interface HeldLabel {
 }
 
 export interface PeopleLabelInput {
+  eras?: Record<string, string>
   people: PeopleLabelSource
   selectedId: string | null
   focus: string
@@ -280,7 +284,8 @@ export function paintPeopleLabels(ctx: CanvasRenderingContext2D, input: PeopleLa
     const standard = isSelected || detail !== 'overview'
     const full = isSelected || detail === 'detail'
     let mask = 0
-    if (standard && f & LABEL_ACTIVITY && !(now - movedAt[j] <= 120) && !riders?.has(id)) mask |= WORK
+    if (standard && f & LABEL_ACTIVITY && (f & LABEL_CREW || !(now - movedAt[j] <= 120)) && !riders?.has(id))
+      mask |= WORK
     if (standard && !hideUI) {
       if (effects || (prayerSpots && f & LABEL_SEED_EVEN)) {
         const org = orgs[j]
@@ -410,9 +415,23 @@ export function paintPeopleLabels(ctx: CanvasRenderingContext2D, input: PeopleLa
     const alpha = isFocused(org, focus) ? 1 : 0.12
 
     if (mask & WORK) {
-      const activity = workActivity(org.thought ?? '', now - people.step.movedAt[j] <= 120)
+      const activity =
+        (people.labelFlags?.[j] ?? 0) & LABEL_CREW
+          ? 'build'
+          : workActivity(org.thought ?? '', now - people.step.movedAt[j] <= 120)
       const poseY = people.py[j] + poseLift(activity, HUMAN_HEIGHT[resolveAgeStage(org)])
-      if (poses && isFastPose(activity))
+      const styled = eraWork(
+        ctx,
+        activity,
+        input.eras?.[org.lineage_id],
+        people.px[j],
+        poseY,
+        people.step.flipped[j] === 1,
+        now,
+        people.phase[j],
+        alpha,
+      )
+      if (!styled && poses && isFastPose(activity))
         emitWorkPose(
           poses,
           activity,
@@ -423,7 +442,7 @@ export function paintPeopleLabels(ctx: CanvasRenderingContext2D, input: PeopleLa
           people.phase[j],
           alpha,
         )
-      else {
+      else if (!styled) {
         ctx.globalAlpha = alpha
         drawWorkActivity(
           ctx,

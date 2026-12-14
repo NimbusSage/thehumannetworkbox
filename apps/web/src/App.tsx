@@ -1032,7 +1032,11 @@ function LiveApp() {
                     interp={interp}
                     rendererPaused={desktopRendererPaused || pauseForPhoneSheet}
                     sandboxArmed={sandboxControlsEnabled && (!!armedTool || networkPick)}
-                    sandboxLabel={networkPick ? 'Click a spot to build there' : armedTool?.label}
+                    sandboxLabel={
+                      networkPick ? 'Click a spot to build there' : armedTool ? toolName(armedTool) : null
+                    }
+                    sandboxIcon={armedTool?.icon}
+                    sandboxId={armedTool?.id}
                     sandboxRadius={(() => {
                       const preview = armedTool?.build?.(0, 0, brush, armedCount)
                       return preview ? commandReach(preview) : 0

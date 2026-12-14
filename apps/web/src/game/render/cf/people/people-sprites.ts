@@ -1,5 +1,5 @@
 import { SPRITE_HIDDEN, type SpriteLayer } from 'xipjs'
-import { isFloatingKind, type OrganismState, type VehicleInfo } from '../../../../shared/types'
+import { isFloatingKind, type OrganismState, type Building, type VehicleInfo } from '../../../../shared/types'
 import type { ViewFlags } from '../../../../state/store'
 import { lineageColor } from '../../../../shared/constants'
 import { THOUGHT_COLORS, TILE } from '../../../model/palette'
@@ -33,6 +33,7 @@ import {
 } from '../atlas-bake'
 import { EMOTES, emoteFor, type Emote } from '../../activity-emotes'
 import { addBadge, badgeCandidates, thinBadges } from './badge-thinning'
+import { crewPositions } from '../../building-draw/work-platform'
 import { BEAT_ABOVE, BEAT_PERIOD, workActivityCode } from '../../activity-visuals'
 import {
   ATTACHED_MIRROR,
@@ -68,6 +69,7 @@ import {
   glideFactor,
   idleClock,
   paceOf,
+  walkingTempo,
   pepOf,
   scatterX,
   scatterY,
@@ -108,6 +110,7 @@ export interface PeopleFrameInput {
   focus: string
   viewFlags: Pick<ViewFlags, 'health' | 'age' | 'fear' | 'lineageDot' | 'pregnancy'>
   zoom: number
+  buildings?: readonly Building[]
   vehicles: readonly VehicleInfo[]
   lineageEras: Record<string, string>
   ruinedTiles: ReadonlySet<string>
@@ -172,6 +175,7 @@ export class PeopleSprites {
   ids: string[] = []
   /** The living people of the last rebuild, in slot order (what `ids` names). */
   readonly orgs: OrganismState[] = []
+  private platforms = new Map<number, { x: number; y: number; depth: number }>()
   private cap = 0
   fromX = new Float64Array(0)
   fromY = new Float64Array(0)
@@ -394,6 +398,8 @@ export class PeopleSprites {
     this.stepView.movedAt = this.motion.movedAt
     const detail = zoomDetailLevel(zoom)
     const crowded = alive > 400
+    const crew = crewPositions(input.buildings ?? [])
+    this.platforms.clear()
     const boats = new Map<string, VehicleInfo>()
     const seats = new Map<string, number>()
     for (const v of input.vehicles) {
@@ -480,12 +486,13 @@ export class PeopleSprites {
         this.phase[j] = orgAnimPhase(id)
         this.appearance[j] = deterministicAppearanceIndex(id)
         this.radius[j] = orgVariant(id).bodyRadius
-        this.pace[j] = paceOf(this.phase[j])
         this.offX[j] = scatterX(this.phase[j])
         this.offY[j] = scatterY(this.phase[j])
       }
-      const activity = workActivityCode(org.thought ?? '')
-      this.labelFlags[j] = labelFlagsFor(org, activity !== 0)
+      const platform = boats.has(id) ? undefined : crew.get(id)
+      if (platform) this.platforms.set(j, platform)
+      const activity = workActivityCode(platform ? 'building' : (org.thought ?? ''))
+      this.labelFlags[j] = labelFlagsFor(org, activity !== 0, !!platform)
 
       const isSelected = id === selectedId
       const focused = isFocused(org, focus)
@@ -517,7 +524,7 @@ export class PeopleSprites {
         )
           rest = 1
       }
-      this.restCandidate[j] = rest
+      this.restCandidate[j] = platform ? 0 : rest
 
       const i = body.add(0, 0, size, size, this.row[j] * HUMAN_ATLAS_COLS + this.column[j], j)
       body.atlas[i] = BODY_ATLAS.people
@@ -529,7 +536,9 @@ export class PeopleSprites {
       const vigour = pepOf(stage, org.energy, org.health)
       const pep = activity !== 0 ? PEP_CALM : vigour
       this.act[j] = activity
-      this.stride[j] = strideOf(stage, vigour)
+      const tempo = walkingTempo(org)
+      this.pace[j] = paceOf(this.phase[j]) * tempo
+      this.stride[j] = strideOf(stage, vigour) * (tempo < 1 ? 1.12 : 1 / tempo)
       this.breathMs[j] = breathPeriod(this.phase[j], pep)
       this.breathDown[j] = breathDownMs(this.phase[j], pep)
       this.glanceMs[j] = activity !== 0 ? 0 : glancePeriod(this.phase[j], pep)
@@ -647,11 +656,12 @@ export class PeopleSprites {
           over.push(j, dx, top + dy, w, h, 0, 0, withAlpha(CROWN, fa), ATTACHED_UNTEXTURED | ATTACHED_SNAP)
       }
       // The trade shows on the figure: a hat on the head, a tool at hand height (see profession-marks).
-      if (standard && org.specialty && this.column[j] < 32 && stage !== 'infant') {
-        const { worn, held } = professionMarks(org.specialty, 3)
+      const trade = platform ? 'construction' : org.specialty
+      if (standard && trade && (platform || this.column[j] < 32) && stage !== 'infant') {
+        const { worn, held } = professionMarks(trade, 3)
         for (const [marks, top, side] of [
           [worn, headTop, 0],
-          [working ? [] : held, handTop, ATTACHED_MIRROR],
+          [working || platform ? [] : held, handTop, ATTACHED_MIRROR],
         ] as const) {
           for (const m of marks) {
             over.push(
@@ -881,13 +891,14 @@ export class PeopleSprites {
       gait.face(j, turn, turnAfter)
       const rider = boatIdx[j]
       const shiftY = rider < 0 ? offY[j] : 0
-      const cx = (x - ox) * TILE + TILE / 2 + (rider < 0 ? offX[j] : 0)
-      const cy = (y - oy) * TILE + TILE / 2 + shiftY
+      const platform = this.platforms.size ? this.platforms.get(j) : undefined
+      const cx = platform ? platform.x - ox * TILE : (x - ox) * TILE + TILE / 2 + (rider < 0 ? offX[j] : 0)
+      const cy = platform ? platform.y - oy * TILE : (y - oy) * TILE + TILE / 2 + shiftY
       px[j] = cx
       py[j] = cy
       const s = size[j]
       const idleFor = now - motion.movedAt[j]
-      const recent = idleFor <= 120
+      const recent = !platform && idleFor <= 120
       const resting = restCandidate[j] === 1 && !recent
       hidden[j] = resting ? 1 : 0
       let flip = gait.flipped[j]
@@ -921,7 +932,7 @@ export class PeopleSprites {
         storeU32(bf, j, row[j] * HUMAN_ATLAS_COLS + column[j] + (flip ? HUMAN_ATLAS_FRAMES : 0) + walk) ||
         changed
       changed = storeU8(bflags, j, resting ? SPRITE_HIDDEN : 0) || changed
-      changed = storeF64(bkey, j, y + shiftY / TILE) || changed
+      changed = storeF64(bkey, j, platform?.depth ?? y + shiftY / TILE) || changed
       if (changed || touchAll) {
         if (j < lo) lo = j
         if (j > hi) hi = j

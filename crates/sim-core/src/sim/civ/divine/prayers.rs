@@ -111,6 +111,8 @@ pub struct PrayerState {
     pub era_since: BTreeMap<String, (u8, u64)>,
     /// Earliest tick an unasked gift may again raise a tribe's faith.
     pub gift_quiet_until: BTreeMap<String, u64>,
+    /// Most recent divine encounters per tribe, newest first.
+    pub encounters: BTreeMap<String, Vec<(u64, String)>>,
 }
 
 #[derive(Default)]
@@ -252,8 +254,73 @@ impl Simulation {
                 expires: now + PRAYER_LIFETIME,
             });
             let name = self.tribe_name(&lineage);
-            push_event(&mut self.events, now, "prayer", &name, kind.plea());
+            let message = self.voice_prayer(&lineage, kind);
+            push_event(&mut self.events, now, "prayer", &name, &message);
         }
+    }
+
+    /// A community with a history of interventions chooses a living
+    /// spokesperson. Technology changes how the message reaches the player.
+    fn voice_prayer(&mut self, lineage: &str, kind: PrayerKind) -> String {
+        let advanced = self.era(lineage) >= crate::sim::era::Era::Space;
+        let encounters = self.prayers.encounters.get(lineage);
+        let harm = encounters
+            .into_iter()
+            .flatten()
+            .filter(|(_, k)| k == "harm")
+            .count();
+        if !advanced && encounters.is_none_or(|e| e.len() < 2) {
+            return kind.plea().into();
+        }
+        let Some(speaker) = self
+            .organisms
+            .iter_mut()
+            .filter(|o| {
+                o.alive
+                    && o.lineage_id.as_str() == lineage
+                    && matches!(
+                        o.age_stage(),
+                        crate::sim::age_stage::AgeStage::Adult | crate::sim::age_stage::AgeStage::Elder
+                    )
+            })
+            .max_by_key(|o| (o.specialty.as_deref() == Some("priest"), (o.piety * 100.) as i32))
+        else {
+            return kind.plea().into();
+        };
+        let voice = if advanced {
+            "transmission"
+        } else if harm >= 2 {
+            "warning"
+        } else {
+            "prophecy"
+        };
+        if speaker.attributes.insert(format!("voice:{voice}")) {
+            let period = if harm >= 2 {
+                "Years of Ash"
+            } else if advanced {
+                "First Contact"
+            } else {
+                "Years of Signs"
+            };
+            let detail = format!("{} began the {period} with a {voice}", speaker.name);
+            speaker.log_life_rel(self.tick_count, "learned", detail.clone(), None, None);
+            push_event(
+                &mut self.events,
+                self.tick_count,
+                "milestone",
+                &speaker.name,
+                &detail,
+            );
+        }
+        speaker.think(
+            if harm >= 2 {
+                "we must prepare for another calamity"
+            } else {
+                "speaking for my people"
+            },
+            self.tick_count,
+        );
+        format!("{} sends a {voice}: {}", speaker.name, kind.plea())
     }
 
     /// Burning tiles within reach of a tribe's camp.
@@ -332,7 +399,7 @@ impl Simulation {
                 continue;
             }
             self.prayers.forsaken += 1;
-            self.adjust_faith(&p.lineage, -1);
+            self.adjust_faith(&p.lineage, -1, "forsaken");
             self.prayers
                 .quiet_until
                 .insert(p.lineage.to_string(), now + PRAYER_COOLDOWN);
@@ -456,7 +523,7 @@ impl Simulation {
         let mut near = near;
         near.sort();
         for lineage in near {
-            self.adjust_faith(&lineage, 1);
+            self.adjust_faith(&lineage, 1, "gift");
             self.prayers
                 .gift_quiet_until
                 .insert(lineage.clone(), now + GIFT_COOLDOWN);
@@ -505,9 +572,11 @@ impl Simulation {
             .is_some_and(|a| a.population > 0)
     }
 
-    /// Called after a power lands. `at` is where it landed, or `None` for
-    /// powers that touch the whole world (weather, ending a drought).
-    pub(crate) fn adjust_faith(&mut self, lineage: &str, delta: i32) {
+    /// Record the cause even if faith has already reached its limit.
+    pub(crate) fn adjust_faith(&mut self, lineage: &str, delta: i32, kind: &str) {
+        let memories = self.prayers.encounters.entry(lineage.to_string()).or_default();
+        memories.insert(0, (self.tick_count, kind.to_string()));
+        memories.truncate(6);
         let f = self.prayers.faith.entry(lineage.to_string()).or_default();
         *f = (*f + delta).clamp(FAITH_RANGE.0, FAITH_RANGE.1);
     }
@@ -527,7 +596,7 @@ impl Simulation {
         let mut answered_lineages: Vec<String> = Vec::new();
         for p in answered {
             self.prayers.answered += 1;
-            self.adjust_faith(&p.lineage, 1);
+            self.adjust_faith(&p.lineage, 1, "answered");
             self.prayers
                 .quiet_until
                 .insert(p.lineage.to_string(), now + PRAYER_COOLDOWN);
@@ -590,6 +659,29 @@ mod tests {
     }
 
     #[test]
+    fn repeated_interventions_change_the_voice_of_a_real_prayer() {
+        for (kind, era, word) in [
+            ("harm", crate::sim::era::Era::Stone, "warning"),
+            ("gift", crate::sim::era::Era::Stone, "prophecy"),
+            ("gift", crate::sim::era::Era::Space, "transmission"),
+        ] {
+            let (mut sim, lid) = tribe_sim();
+            sim.lineage_eras.insert(lid.clone().into(), era);
+            for o in &mut sim.organisms {
+                o.energy = 0.2;
+                o.age = o.max_age / 2;
+            }
+            sim.adjust_faith(&lid, 1, kind);
+            sim.adjust_faith(&lid, 1, kind);
+            check(&mut sim);
+            assert!(sim
+                .events
+                .iter()
+                .any(|e| e.etype == "prayer" && e.detail.contains(word)));
+        }
+    }
+
+    #[test]
     fn a_hungry_tribe_prays_and_a_harvest_answers_it() {
         let (mut sim, lineage) = tribe_sim();
         check(&mut sim);
@@ -608,6 +700,7 @@ mod tests {
         sim.apply_command_json(&cmd);
         assert!(sim.prayers.active.is_empty());
         assert_eq!(sim.prayers.faith.get(&lineage), Some(&1));
+        assert_eq!(sim.prayers.encounters[&lineage][0].1, "answered");
         assert!(sim.organisms.iter().all(|o| o.gratitude >= 0.3));
     }
 
@@ -775,7 +868,7 @@ mod tests {
     fn faith_stays_within_bounds() {
         let (mut sim, lineage) = tribe_sim();
         for _ in 0..50 {
-            sim.adjust_faith(&lineage, -1);
+            sim.adjust_faith(&lineage, -1, "forsaken");
         }
         assert_eq!(sim.prayers.faith[&lineage], FAITH_RANGE.0);
     }

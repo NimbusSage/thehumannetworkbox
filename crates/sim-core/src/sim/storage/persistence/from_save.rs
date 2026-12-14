@@ -131,6 +131,11 @@ impl Simulation {
         let mut buildings = state.buildings;
         let next_building_id = repaired_building_ids(&mut buildings, state.next_building_id);
         for building in &mut buildings {
+            // Work timestamps are transient. Give existing projects a full
+            // opportunity to recruit after loading an old world.
+            if !building.is_complete() && !building.decorative {
+                building.last_work_tick = Some(state.tick_count);
+            }
             if building.damage_fraction() >= 1.0 && building.ruined_at_tick.is_none() {
                 building.ruined_at_tick = Some(building.last_damage_tick.unwrap_or(state.tick_count));
             }
@@ -187,6 +192,7 @@ impl Simulation {
                 .collect(),
             tick_count: state.tick_count,
             population_limit: crate::sim::config::DEFAULT_MAX_POPULATION,
+            adaptive_population: false,
             events: state
                 .events
                 .into_iter()
@@ -233,6 +239,9 @@ impl Simulation {
                 .map(|(k, v)| (k, v.into_iter().collect()))
                 .collect(),
             lineage_homes: state.lineage_homes,
+            infrastructure_loss_since: state.infrastructure_loss_since,
+            recovery_ceiling: state.recovery_ceiling,
+            historical_eras: state.historical_eras,
             lineage_era_since: state
                 .lineage_eras
                 .keys()
@@ -311,6 +320,8 @@ impl Simulation {
             serialized_structure: None,
             serialized_static_tick: 0,
             settlement_snapshots: std::sync::Mutex::new(None),
+            construction_shift: Default::default(),
+            construction_queue: Vec::new(),
             buildings: buildings.into(),
             next_building_id,
             governments: state.governments,

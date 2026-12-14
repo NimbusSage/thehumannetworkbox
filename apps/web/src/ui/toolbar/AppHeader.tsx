@@ -1,3 +1,4 @@
+import { worldEra } from '../../shared/world-era'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import type { PrayerInfo, WorldState } from '../../shared/types'
@@ -14,7 +15,6 @@ import { canUseFullscreen, toggleElementFullscreen } from '../../shared/fullscre
 import { trackEvent } from '../../shared/observability'
 import { afterPromptProps } from '../toasts/starPromptSession'
 import { PrayerChip } from '../panels/PrayerChip'
-import { PerilChip } from '../panels/PerilChip'
 import { CalendarTag } from '../panels/CalendarTag'
 import { PopulationChip } from '../panels/PopulationChip'
 import { headerPopulation } from '../panels/header-population'
@@ -50,6 +50,7 @@ export function AppHeader({
   worldActions,
   onOpenNetwork,
 }: Props) {
+  const displayedEra = worldEra(world)
   const showMore = useUIStore((s) => s.showMore)
   const panelOpen = useUIStore((s) => s.panelOpen)
   const isFullscreen = useUIStore((s) => s.isFullscreen)
@@ -67,10 +68,10 @@ export function AppHeader({
   const toggleLeft = useUIStore((s) => s.toggleLeft)
   const leftOpen = useUIStore((s) => s.leftOpen)
   const toggleMore = useUIStore((s) => s.toggleMore)
+  const openCiv = useUIStore((s) => s.openCiv)
   const openStats = useUIStore((s) => s.openStats)
   const openOrgSearch = useUIStore((s) => s.openOrgSearch)
   const openChronicles = useUIStore((s) => s.openChronicles)
-  const openCiv = useUIStore((s) => s.openCiv)
   const openSettings = useUIStore((s) => s.openDesktopSettings)
   const setFullscreen = useUIStore((s) => s.setFullscreen)
 
@@ -176,9 +177,15 @@ export function AppHeader({
       </div>
       <div className="header-badges" aria-disabled={badgesLocked || undefined} inert={badgesLocked}>
         {world && <CalendarTag world={world} />}
-        {world && <PerilChip world={world} />}
         {world && <PrayerChip world={world} onAnswer={onAnswerPrayer} />}
-        {world && <PopulationChip population={livePopulation} sick={sickOrgs} />}
+        {world && (
+          <PopulationChip
+            population={livePopulation}
+            limit={world.population_limit}
+            sick={sickOrgs}
+            showSick={!!world.active_outbreaks?.length}
+          />
+        )}
         {world?.cosmos &&
           (() => {
             const label = moonPhaseWord(world.cosmos.moon_phase)
@@ -204,16 +211,17 @@ export function AppHeader({
               </Tooltip>
             )
           })()}
-        {world?.current_era && world.current_era !== 'genesis' && world.current_era !== 'equilibrium' && (
-          <Tooltip tip={tip(t('header.eraTitle', { era: eraWord(world.current_era) }), t('header.eraBody'))}>
-            <span
-              className={clsx('hdr-chip', 'era-badge', `era-${world.current_era}`)}
-              role="img"
-              aria-label={t('header.eraTitle', { era: eraWord(world.current_era) })}
+        {displayedEra && displayedEra !== 'genesis' && displayedEra !== 'equilibrium' && (
+          <Tooltip tip={tip(t('header.eraTitle', { era: eraWord(displayedEra) }), t('header.eraBody'))}>
+            <button
+              type="button"
+              className={clsx('hdr-chip', 'era-badge', `era-${displayedEra.replaceAll(' ', '-')}`)}
+              onClick={openCiv}
+              aria-label={t('header.eraTitle', { era: eraWord(displayedEra) })}
               tabIndex={0}
             >
-              {eraWord(world.current_era)}
-            </span>
+              {eraWord(displayedEra)}
+            </button>
           </Tooltip>
         )}
         {world && <WeatherChip world={world} />}
@@ -239,21 +247,15 @@ export function AppHeader({
       </div>
       {world && (
         <div className="header-actions" aria-disabled={actionsLocked || undefined} inert={actionsLocked}>
-          <Tooltip tip={tip(t('header.stats'), t('header.statsBody'))}>
+          <Tooltip tip={tip(t('header.stats'), t('header.statsBody') + ' ' + t('header.civBody'))}>
             <button className="hdr-btn" data-tour="stats-btn" onClick={openStats}>
-              <ToolSprite icon="📊" size={16} />
+              <ToolSprite icon="📊" size={20} />
               <span className="btn-label">{t('header.stats')}</span>
-            </button>
-          </Tooltip>
-          <Tooltip tip={tip(t('header.civTitle'), t('header.civBody'))}>
-            <button className="hdr-btn" data-tour="civ-btn" onClick={openCiv}>
-              <ToolSprite icon="👑" size={16} />
-              <span className="btn-label">{t('header.civ')}</span>
             </button>
           </Tooltip>
           <Tooltip tip={tip(t('header.searchTitle'), t('header.searchBody'))}>
             <button className="hdr-btn" data-tour="search-btn" onClick={openOrgSearch}>
-              <ToolSprite icon="🔍" size={16} />
+              <ToolSprite icon="🔍" size={20} />
               <span className="btn-label">{t('header.search')}</span>
             </button>
           </Tooltip>
@@ -265,9 +267,13 @@ export function AppHeader({
           </Tooltip>
           <Tooltip tip={tip(t('header.chronicles'), t('header.chroniclesBody'))}>
             <button className="hdr-btn" data-tour="chronicles-btn" onClick={openChronicles}>
-              <ToolSprite icon="📖" size={16} />
+              <ToolSprite icon="📖" size={20} />
               <span className="btn-label">{t('header.chronicles')}</span>
-              {chroniclesCount > 0 && <span className="btn-count">{chroniclesCount}</span>}
+              {chroniclesCount > 0 && (
+                <span key={chroniclesCount} className="btn-count">
+                  {chroniclesCount}
+                </span>
+              )}
             </button>
           </Tooltip>
           <div className="more-menu" ref={moreRef}>
@@ -278,7 +284,7 @@ export function AppHeader({
                 onClick={toggleMore}
                 aria-expanded={showMore}
               >
-                <ToolSprite icon="⋯" size={16} />
+                <ToolSprite icon="⋯" size={20} />
                 <span className="btn-label">{t('header.more')}</span>
               </button>
             </Tooltip>
@@ -291,7 +297,7 @@ export function AppHeader({
               onClick={openSettings}
               aria-label={t('settings.title')}
             >
-              <ToolSprite icon="⚙️" size={16} />
+              <ToolSprite icon="⚙️" size={20} />
               <span className="btn-label">{t('header.settings')}</span>
             </button>
           </Tooltip>
@@ -311,7 +317,7 @@ export function AppHeader({
               aria-pressed={leftOpen}
               aria-label={leftOpen ? t('header.closeWorldPanelAria') : t('header.openWorldPanelAria')}
             >
-              <ToolSprite icon="◧" size={16} />
+              <ToolSprite icon="🗺️" size={20} />
               <span className="btn-label">{t('header.world')}</span>
             </button>
           </Tooltip>
@@ -327,7 +333,7 @@ export function AppHeader({
               aria-pressed={panelOpen}
               aria-label={panelOpen ? t('header.closePeoplePanelAria') : t('header.openPeoplePanelAria')}
             >
-              <ToolSprite icon="◨" size={16} />
+              <ToolSprite icon="👥" size={20} />
               <span className="btn-label">{t('header.people')}</span>
             </button>
           </Tooltip>
@@ -338,7 +344,7 @@ export function AppHeader({
                 onClick={toggleFullscreen}
                 aria-label={isFullscreen ? t('header.exitFullscreenAria') : t('header.enterFullscreenAria')}
               >
-                <ToolSprite icon="⛶" size={16} />
+                <ToolSprite icon="⛶" size={20} />
               </button>
             </Tooltip>
           )}

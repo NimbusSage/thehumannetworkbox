@@ -1,3 +1,6 @@
+import { lineageLife } from '../../../shared/lineageEras'
+import { historicalIndex, historicalStyles } from '../../model/historical-styles'
+import { eraLife, poweredHome } from '../../model/era-life'
 import { formatNumber, t, type MessageKey } from '../../../i18n'
 import type { SceneContext, SceneFixture, SceneId } from '../core/types'
 import type { OrganismState, WorldState } from '../../../shared/types'
@@ -19,7 +22,7 @@ const ERA_LABEL: Record<string, MessageKey> = {
 
 /** One line describing the house for its era, e.g. "A stone-walled hut". */
 function eraLabel(era: string): string {
-  const key = ERA_LABEL[era]
+  const key = ERA_LABEL[historicalStyles[historicalIndex.get(era) ?? -1]?.base ?? era]
   return key ? t(key) : t('panels.scene.home.fallback')
 }
 
@@ -98,6 +101,8 @@ const ANCHOR_SLOTS: Record<string, Slot> = {
 }
 
 function defaultsForEra(era: string): string[] {
+  const style = historicalStyles[historicalIndex.get(era) ?? -1]
+  if (style) return [...new Set([...defaultsForEra(style.base), style.station])]
   switch (era) {
     case 'pre-stone':
       return ['hearth', 'mat']
@@ -129,7 +134,14 @@ function defaultsForEra(era: string): string[] {
         'smart_speaker',
       ]
     default:
-      return ['hearth', 'mat']
+      return [
+        poweredHome(eraLife(era)) ? 'kitchen_stove' : 'hearth',
+        'storage',
+        'bench',
+        'table',
+        'mat',
+        eraLife(era).station,
+      ]
   }
 }
 
@@ -180,7 +192,7 @@ export function resolveHomeScene(world: WorldState, scene: SceneId): SceneContex
   const host = world.organisms.find((o) => o.id === scene.orgId)
   if (!host || !host.alive) return null
 
-  const era = eraFromWorld(world, host)
+  const era = lineageLife(world)[host.lineage_id] ?? eraFromWorld(world, host)
 
   const { inside, away } = householdAround(world, host)
 
