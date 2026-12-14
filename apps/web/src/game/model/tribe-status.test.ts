@@ -77,8 +77,8 @@ describe('tribe status', () => {
     await loadLocale('de')
     try {
       const s = tribeStatus(world, 'a')!
-      expect(s.era).toBe('Signal Fires')
-      expect(s.nextAge?.era).toBe('Telegraph')
+      expect(s.era).toBe('Signalfeuer')
+      expect(s.nextAge?.era).toBe('Telegraf')
       expect(s.nextAge?.missing).toEqual([discoveryWord('copper_smelting'), discoveryWord('farming')])
       const potteryMissing = {
         ...world,

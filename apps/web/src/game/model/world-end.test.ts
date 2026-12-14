@@ -50,7 +50,7 @@ describe('world end', () => {
   it('names the furthest age in the active language', async () => {
     await loadLocale('de')
     try {
-      expect(worldEpitaph(world({ lineage_eras: [{ lineage_id: 'a', era_name: 'iron' }] })).era).toBe('Telephone')
+      expect(worldEpitaph(world({ lineage_eras: [{ lineage_id: 'a', era_name: 'iron' }] })).era).toBe('Telefon')
     } finally {
       await loadLocale('en')
     }

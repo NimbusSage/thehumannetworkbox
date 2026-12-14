@@ -30,7 +30,7 @@ describe('words for the ids the simulation sends', () => {
     expect(buildingKindWord('hut')).toBe('Hütte')
     expect(moonPhaseWord('full_moon')).toBe('Vollmond')
     expect(seasonWord('recovery')).toBe('Erholung')
-    expect(religionKindWord('monotheism')).toBe('Monotheismus')
+    expect(religionKindWord('monotheism')).toBe('das Eine Modell')
   })
 
   it('names every kind of religion the simulation founds', () => {

@@ -39,8 +39,10 @@ conversation before it, because art needs many screenshot iterations.
 
 ## Then
 
-- Translations: themed era and cult names beyond English and Japanese
-  (currently English fallback in other locales).
+- [x] Translations: the 39 themed era names are now translated in every
+  locale (was English fallback outside English and Japanese), and the two
+  drifted cult names (daemonism, the One Model) follow the machine-cult
+  English in all of them.
 - Desktop multiplayer: WebRTC data channels (parked), an optional relay
   with an end-to-end room key, and the desktop test suite (needs
   `pnpm install` in `apps/desktop`).

@@ -28,7 +28,7 @@ function era(current_era: string): string | null | undefined {
 describe('WorldFooter era', () => {
   it('names the era the simulation sends in the active language', async () => {
     await loadLocale('de')
-    expect(era('pre_stone')).toBe('SIGNAL FIRES')
+    expect(era('pre_stone')).toBe('SIGNALFEUER')
   })
 
   it('names it in words, not as its id, in English', () => {
