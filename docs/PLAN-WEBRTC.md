@@ -1,28 +1,44 @@
 # Plan: WebRTC multiplayer + shared fog
 
-## Slice A - shared sight and a host fog switch (server + web)
+## Slice A - shared sight and a host fog switch (done)
 - [x] Room stores `fog: bool` (default on). Set at creation and by a host-only
-      endpoint; the host can turn it off globally.
+      endpoint (`POST /room/fog`); the host can turn it off globally.
 - [x] When fog is on it applies to everyone, host included. When off, no
-      filtering at all (but the room token gate stays).
+      filtering at all (the room token gate stays).
 - [x] A player's sight is their own companies **plus** companies tied to them
-      by a friendly relation (ally, trade pact, merge): one shared map.
-- [x] Keep `seen`/`explored` circles for that whole set, and update the web
-      fog overlay to draw them, so client fog and sent terrain agree.
-- [x] Tests: transport (shared sight, host fog), room (setting), web fog.
+      by a friendly relation (ally, trade pact, merge), one hop only: one
+      shared map.
+- [x] `seen`/`explored` circles are kept for that whole set, and the web fog
+      overlay draws the same set, so client fog and sent terrain agree.
+- [x] Tests: transport (shared sight, terrain), room (fog setting), web.
 
-## Slice B - WebRTC transport (web/desktop renderer)
-- [ ] A transport interface the game loop already speaks (frames in,
-      commands out), with the WebSocket as one implementation.
-- [ ] An RTCDataChannel implementation with manual signaling (offer/answer
-      exchanged as links, non-trickle ICE) so no relay is needed.
-- [ ] Host runs the sim in the browser (the wasm sim already runs locally);
-      guests send commands and receive frames over the channel.
-- [ ] Pure parts unit-tested (signaling encode/decode, channel state); the
-      real connection cannot be checked in this sandbox (no two peers, no
-      electron), which will be stated plainly.
+## Slice B - WebRTC transport (foundation done, game wiring open)
+Done in `apps/web/src/simulation/webrtc/`:
+- [x] `signaling.ts`: pack an SDP offer/answer into one paste-able, URL-safe
+      string. No signaling server.
+- [x] `peer.ts`: `createPeer({ role })` over `RTCPeerConnection`, non-trickle
+      ICE (wait for gathering), a reliable ordered data channel, state
+      events. ICE servers default to none (host candidates: LAN or overlay);
+      a STUN server can be passed, TURN would be needed behind a hard NAT.
+- [x] `bridge.ts`: `hostPeerRoom` mirrors the host simulation's frames to the
+      guest and runs guest commands on it (request ids translated so each
+      answer reaches the right caller); `guestPeerRoom` is the other end.
+- [x] Tests with a fake `RTCPeerConnection`, a fake sim port and an in-memory
+      channel pair. 14 passing.
+
+Still to wire (next slice, needs a decision and a real two-machine test):
+- [ ] Player identity over the channel. The hosted room gives each player a
+      token and the server rewrites `player`; a peer host must do the same or
+      every player is `local`.
+      Host authority and the hook: make `useSimulation` accept a peer session,
+      mirroring the wasm worker to guests and presenting the host's frames to
+      a guest as its own.
+- [ ] The UI: generate/copy the offer link, paste the answer, show the
+      channel state.
 
 ## Known limits to keep documented
 - No relay, no TURN: peers need a path (LAN or an overlay).
-- The desktop app is Electron with a Node sim process; the renderer is the
-  web app, so the channel code lives in the web app and works in both.
+- The desktop renderer is the web app, so the channel code works in both;
+  `RTCPeerConnection` is Chromium's in Electron.
+- A real connection cannot be checked in this sandbox (no second machine,
+  no electron run).
