@@ -3,6 +3,7 @@ import type { WorldState } from '../../shared/types'
 import type { MapCamera, MapSize } from './camera-controls'
 import { markerScreenPoint } from './fallen-marker-position'
 import { readRoomSession } from '../../simulation/room'
+import { TILE } from '../model/palette'
 
 interface Props {
   world: WorldState
@@ -52,6 +53,26 @@ export function servedTowns(
   return (world.network_companies?.seen ?? [])
     .filter((s) => s.r === 6 && mine.has(s.company_id))
     .map((s) => ({ x: s.x, y: s.y, kind: kindOf.get(s.company_id) ?? 'isp' }))
+}
+
+/**
+ * One ring per network site you run: its centre and reach. The reach is the
+ * catalog range for that kind plus the site's upgrade levels (the exact
+ * figure also carries infrastructure and weather, which are not in this
+ * frame); it is for planning where to build, not a game rule.
+ */
+export function coverageRings(
+  world: WorldState,
+  player: string,
+): Array<{ x: number; y: number; range: number }> {
+  const net = world.network_companies
+  const mine = (net?.companies ?? []).find((c) => c.owner === player && !c.defeated)
+  if (!mine) return []
+  const rangeOf = new Map((net?.buildings ?? []).map((b) => [b.slug, b.range ?? 0]))
+  return (world.network_sites ?? [])
+    .filter((s) => s.company_id === mine.id)
+    .map((s) => ({ x: s.x, y: s.y, range: (rangeOf.get(s.kind) ?? 0) + 5 * s.level }))
+    .filter((ring) => ring.range > 0)
 }
 
 /** A signal radiating from a mast: the badge over a served town. */
@@ -141,6 +162,20 @@ export function NetworkOverlay({ world, cameraRef, viewport }: Props) {
             ctx.fillRect(Math.round(pa.x) - 1, Math.round(pa.y) - 1, 2, 2)
             ctx.fillRect(Math.round(pb.x) - 1, Math.round(pb.y) - 1, 2, 2)
           })
+          ctx.setLineDash([])
+          // Reach rings around your own sites, under the fog.
+          ctx.strokeStyle = 'rgba(127, 212, 255, 0.22)'
+          ctx.lineWidth = 1
+          ctx.setLineDash([2, 6])
+          for (const ring of coverageRings(w, player).slice(0, 24)) {
+            const p = markerScreenPoint([ring.x, ring.y], origin, camera, view)
+            const radius = ring.range * TILE * camera.zoom
+            if (p.x + radius < 0 || p.x - radius > view.w || p.y + radius < 0 || p.y - radius > view.h)
+              continue
+            ctx.beginPath()
+            ctx.arc(p.x, p.y, radius, 0, Math.PI * 2)
+            ctx.stroke()
+          }
           ctx.setLineDash([])
           // Signal badges over the towns your own network serves.
           for (const town of servedTowns(w, player)) {

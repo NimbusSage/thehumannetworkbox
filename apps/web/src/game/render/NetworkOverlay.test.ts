@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorldState } from '../../shared/types'
-import { routeLines, servedTowns } from './NetworkOverlay'
+import { coverageRings, routeLines, servedTowns } from './NetworkOverlay'
 
 const world = (towns: unknown[], routes: unknown[]) =>
   ({ towns, network_companies: { routes } }) as unknown as WorldState
@@ -58,5 +58,44 @@ describe('servedTowns', () => {
   it('ignores defeated companies and players with none', () => {
     expect(servedTowns(netWorld(companies, seen), 'p3')).toEqual([])
     expect(servedTowns(netWorld(companies, seen), 'nobody')).toEqual([])
+  })
+})
+
+describe('coverageRings', () => {
+  const netWorld = (companies: unknown[], buildings: unknown[], sites: unknown[]) =>
+    ({ network_companies: { companies, buildings }, network_sites: sites }) as unknown as WorldState
+
+  it('rings each of your sites at its kind range plus upgrade levels', () => {
+    const rings = coverageRings(
+      netWorld(
+        [{ id: 'c1', owner: 'local', defeated: false }],
+        [
+          { slug: 'tower', range: 18 },
+          { slug: 'radio_tower', range: 26 },
+        ],
+        [
+          { company_id: 'c1', kind: 'tower', x: 5, y: 6, level: 1, building_id: 1, next_cost: 0, damage: 0 },
+          { company_id: 'c1', kind: 'radio_tower', x: 9, y: 9, level: 0, building_id: 2, next_cost: 0, damage: 0 },
+          { company_id: 'c2', kind: 'tower', x: 1, y: 1, level: 0, building_id: 3, next_cost: 0, damage: 0 },
+        ],
+      ),
+      'local',
+    )
+    expect(rings).toEqual([
+      { x: 5, y: 6, range: 23 },
+      { x: 9, y: 9, range: 26 },
+    ])
+  })
+
+  it('is empty without a company, and drops a kind with no range', () => {
+    expect(coverageRings(netWorld([], [], []), 'local')).toEqual([])
+    expect(
+      coverageRings(
+        netWorld([{ id: 'c1', owner: 'local', defeated: false }], [], [
+          { company_id: 'c1', kind: 'mystery', x: 1, y: 1, level: 0, building_id: 1, next_cost: 0, damage: 0 },
+        ]),
+        'local',
+      ),
+    ).toEqual([])
   })
 })
