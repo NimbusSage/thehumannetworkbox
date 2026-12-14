@@ -48,8 +48,9 @@ conversation before it, because art needs many screenshot iterations.
   `pnpm install` in `apps/desktop`).
 - Balance and human playtest: pacing, prices, panel density, mobile layout,
   contract tuning.
-- True per-player map fog: terrain and the lineage maps are still shared;
-  entity fog is done.
+- [x] Terrain fog: a member now gets `tiles`, `biomes` and `depth_map`
+  zeroed outside their seen and explored circles. Still shared: structure,
+  roads, fertility, hazard and the lineage maps.
 
 ## Known limits (documented, not bugs)
 

@@ -631,3 +631,22 @@ Checked live with two tokens on one room: the host frame held 313 people,
 57 towns, 495 animals and 1500 buildings; the member frame held 0 people,
 0 towns, 0 animals and only their own 6 buildings. The browser joined by
 password, reloaded and rendered the filtered world with no page errors.
+
+## Terrain fog from the server (slice 18)
+
+The per-player filter now redacts the map's own bytes, not only entities.
+For a room member, the flat terrain layers (`tiles`, `biomes`, `depth_map`)
+are zeroed in every cell outside the union of that player's `seen` and
+`explored` circles, using the grid's origin so circle and cell share one
+coordinate space. The grid keeps its width and height, so the client still
+lays its fog over the whole map; it just has nothing to reveal under the
+dark. Remembered ground stays because `explored` counts, not only current
+sight. A layer of the wrong size is left alone rather than half-redacted,
+and a player with no circles yet gets the frame unchanged (same rule as
+entity fog).
+
+Still shared, told plain: the `structure`, `roads`, fertility and hazard
+layers, the lineage maps and other world-wide records. The host keeps the
+full map. Checks: server transport tests 9 passed (one new test covers the
+sight mask, the explored-only case and the grid size); the full server
+suite is 50 passed.

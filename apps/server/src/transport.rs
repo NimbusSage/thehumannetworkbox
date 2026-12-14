@@ -302,7 +302,8 @@ pub fn encode_frame(
 /// round trip silently returned the full frame for every real
 /// frame. The wire tag stays: raw (0) or gzip (1). Frame
 /// metadata is kept as in the input. A missing player company
-/// gives empty lists. The helper only touches those two lists.
+/// gives empty lists. The helper touches those two lists, and zeroes
+/// the terrain outside the player's sight (see `redact_terrain`).
 pub fn filter_frame_for_player(encoded: &[u8], player: &str, is_host: bool, rooms_on: bool) -> Vec<u8> {
     if !rooms_on || is_host || encoded.is_empty() {
         return encoded.to_vec();
@@ -366,26 +367,33 @@ pub fn filter_frame_for_player(encoded: &[u8], player: &str, is_host: bool, room
                     .collect()
             })
             .unwrap_or_default();
-        let mut circles = Vec::new();
-        if let Some(list) = map_get(net, "seen").and_then(rmpv::Value::as_array) {
-            for c in list {
-                let Some(m) = c.as_map() else { continue };
-                let Some(id) = map_get(m, "company_id").and_then(rmpv::Value::as_str) else {
-                    continue;
-                };
-                if !mine.iter().any(|x| x == id) {
-                    continue;
-                }
-                if let (Some(x), Some(y), Some(r)) = (
-                    num(map_get(m, "x")),
-                    num(map_get(m, "y")),
-                    num(map_get(m, "r")),
-                ) {
-                    circles.push((x, y, r));
+        let read_circles = |key: &str| -> Vec<(f64, f64, f64)> {
+            let mut out = Vec::new();
+            if let Some(list) = map_get(net, key).and_then(rmpv::Value::as_array) {
+                for c in list {
+                    let Some(m) = c.as_map() else { continue };
+                    let Some(id) = map_get(m, "company_id").and_then(rmpv::Value::as_str) else {
+                        continue;
+                    };
+                    if !mine.iter().any(|x| x == id) {
+                        continue;
+                    }
+                    if let (Some(x), Some(y), Some(r)) =
+                        (num(map_get(m, "x")), num(map_get(m, "y")), num(map_get(m, "r")))
+                    {
+                        out.push((x, y, r));
+                    }
                 }
             }
-        }
-        sight = Sight { circles, own };
+            out
+        };
+        let circles = read_circles("seen");
+        let explored = read_circles("explored");
+        sight = Sight {
+            circles,
+            explored,
+            own,
+        };
         for key in ["seen", "explored"] {
             let Some(rmpv::Value::Array(list)) = map_get_mut(net, key) else {
                 continue;
@@ -398,11 +406,13 @@ pub fn filter_frame_for_player(encoded: &[u8], player: &str, is_host: bool, room
             });
         }
     }
-    // Entity fog: hide what this player cannot see. Terrain, sky and
-    // world-wide records stay (this is not a per-player map).
+    // Entity fog: hide what this player cannot see.
     if !sight.circles.is_empty() {
         hide_unseen(&mut top, &sight);
     }
+    // Terrain fog: ground outside their sight is sent empty, so a member
+    // cannot read the whole map off the wire.
+    redact_terrain(&mut top, &sight);
     let mut encoded_again = Vec::new();
     if rmpv::encode::write_value(&mut encoded_again, &rmpv::Value::Map(top)).is_err() {
         return encoded.to_vec();
@@ -449,7 +459,10 @@ pub fn filter_frame_for_player(encoded: &[u8], player: &str, is_host: bool, room
 /// One player's knowledge for entity fog: where their network reaches, and
 /// which lineages are theirs.
 struct Sight {
+    /// Where their network reaches right now (the `seen` circles).
     circles: Vec<(f64, f64, f64)>,
+    /// Ground they have ever seen (the `explored` circles): remembered map.
+    explored: Vec<(f64, f64, f64)>,
     own: Vec<String>,
 }
 
@@ -527,8 +540,62 @@ fn hide_unseen(top: &mut Vec<(rmpv::Value, rmpv::Value)>, sight: &Sight) {
     }
 }
 
-fn owned(entity: &[(rmpv::Value, rmpv::Value)], sight: &Sight) -> bool {
-    ["lineage_id", "owner"]
+/// Terrain fog: zeroes the map's tile, biome and depth bytes outside
+/// everything the player has seen or explored. The grid keeps its size, so
+/// the client still lays its fog over the whole map; it just has nothing
+/// to reveal under it. Ground the player has seen stays, which is why this
+/// uses the explored circles as well as the current sight.
+fn redact_terrain(top: &mut Vec<(rmpv::Value, rmpv::Value)>, sight: &Sight) {
+    if sight.circles.is_empty() && sight.explored.is_empty() {
+        return;
+    }
+    let Some(rmpv::Value::Map(grid)) = map_get_mut(top, "grid") else {
+        return;
+    };
+    let width = num(map_get(grid.as_slice(), "width")).unwrap_or(0.0) as i64;
+    let height = num(map_get(grid.as_slice(), "height")).unwrap_or(0.0) as i64;
+    if width <= 0 || height <= 0 {
+        return;
+    }
+    let ox = num(map_get(grid.as_slice(), "origin_x")).unwrap_or(0.0);
+    let oy = num(map_get(grid.as_slice(), "origin_y")).unwrap_or(0.0);
+    let (w, h) = (width as usize, height as usize);
+    let mut keep = vec![false; w * h];
+    for (cx, cy, r) in sight.circles.iter().chain(&sight.explored) {
+        let lx = cx - ox;
+        let ly = cy - oy;
+        let x0 = ((lx - r).floor() as i64).max(0);
+        let x1 = ((lx + r).ceil() as i64).min(width - 1);
+        let y0 = ((ly - r).floor() as i64).max(0);
+        let y1 = ((ly + r).ceil() as i64).min(height - 1);
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                let dx = x as f64 - lx;
+                let dy = y as f64 - ly;
+                if dx * dx + dy * dy <= r * r {
+                    keep[y as usize * w + x as usize] = true;
+                }
+            }
+        }
+    }
+    // The flat byte layers of the map's identity. A layer of the wrong size
+    // is left alone rather than half-redacted.
+    for key in ["tiles", "biomes", "depth_map"] {
+        let Some(rmpv::Value::Binary(bytes)) = map_get_mut(grid, key) else {
+            continue;
+        };
+        if bytes.len() != w * h {
+            continue;
+        }
+        for (i, b) in bytes.iter_mut().enumerate() {
+            if !keep[i] {
+                *b = 0;
+            }
+        }
+    }
+}
+
+fn owned(entity: &[(rmpv::Value, rmpv::Value)], sight: &Sight) -> bool {    ["lineage_id", "owner"]
         .iter()
         .filter_map(|key| map_get(entity, key))
         .filter_map(rmpv::Value::as_str)
@@ -912,6 +979,89 @@ mod tests {
         let thoughts = map_get(soa, "thoughts").unwrap().as_array().unwrap();
         assert_eq!(thoughts.len(), 1, "the far thought is dropped");
         assert_eq!(thoughts[0].as_array().unwrap()[0].as_u64(), Some(0), "index remapped");
+    }
+
+    /// Terrain fog: ground outside the player's sight is sent empty, and
+    /// the grid keeps its size so the client still lays out the map.
+    #[test]
+    fn filter_zeroes_terrain_outside_the_players_sight() {
+        use rmpv::Value;
+        let circle = |company: &str, x: u64, y: u64, r: u64| {
+            Value::Map(vec![
+                (Value::from("company_id"), Value::from(company)),
+                (Value::from("x"), Value::from(x)),
+                (Value::from("y"), Value::from(y)),
+                (Value::from("r"), Value::from(r)),
+            ])
+        };
+        let tiles: Vec<u8> = (1..=16).collect();
+        let biomes: Vec<u8> = (0..16).map(|i| i as u8 % 10).collect();
+        let frame = |seen: Vec<Value>, explored: Vec<Value>| {
+            let payload = Value::Map(vec![
+                (Value::from("tick"), Value::from(5)),
+                (
+                    Value::from("network_companies"),
+                    Value::Map(vec![
+                        (
+                            Value::from("companies"),
+                            Value::Array(vec![Value::Map(vec![
+                                (Value::from("id"), Value::from("c1")),
+                                (Value::from("owner"), Value::from("p1")),
+                            ])]),
+                        ),
+                        (Value::from("seen"), Value::Array(seen)),
+                        (Value::from("explored"), Value::Array(explored)),
+                    ]),
+                ),
+                (
+                    Value::from("grid"),
+                    Value::Map(vec![
+                        (Value::from("width"), Value::from(4)),
+                        (Value::from("height"), Value::from(4)),
+                        (Value::from("origin_x"), Value::from(0)),
+                        (Value::from("origin_y"), Value::from(0)),
+                        (Value::from("tiles"), Value::Binary(tiles.clone())),
+                        (Value::from("biomes"), Value::Binary(biomes.clone())),
+                    ]),
+                ),
+            ]);
+            let mut raw = Vec::new();
+            rmpv::encode::write_value(&mut raw, &payload).unwrap();
+            let mut frame = vec![0u8];
+            frame.extend_from_slice(&raw);
+            let out = filter_frame_for_player(&frame, "p1", false, true);
+            let Value::Map(top) = rmpv::decode::read_value(&mut &out[1..]).unwrap() else {
+                panic!("frame map")
+            };
+            let grid = map_get(&top, "grid").unwrap().as_map().unwrap().to_vec();
+            let layer = |key: &str| match map_get(&grid, key) {
+                Some(Value::Binary(b)) => b.clone(),
+                _ => panic!("{key}"),
+            };
+            (layer("tiles"), layer("biomes"))
+        };
+
+        // A small sight circle at (1,1): the centre and its four neighbours.
+        let (sent, sent_biomes) = frame(vec![circle("c1", 1, 1, 1)], vec![]);
+        for y in 0..4i64 {
+            for x in 0..4i64 {
+                let i = (y * 4 + x) as usize;
+                let inside = (x - 1).pow(2) + (y - 1).pow(2) <= 1;
+                assert_eq!(sent[i], if inside { tiles[i] } else { 0 }, "tile {x},{y}");
+                assert_eq!(
+                    sent_biomes[i],
+                    if inside { biomes[i] } else { 0 },
+                    "biome {x},{y}"
+                );
+            }
+        }
+        // The map still has its size.
+        assert_eq!(sent.len(), 16);
+
+        // Remembered ground stays after the sight has gone: only `explored` here.
+        let (sent, _) = frame(vec![], vec![circle("c1", 3, 3, 1)]);
+        assert_eq!(sent[(3 * 4 + 3) as usize], tiles[(3 * 4 + 3) as usize]);
+        assert_eq!(sent[0], 0);
     }
 
     #[test]
