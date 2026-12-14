@@ -11,7 +11,9 @@ interface Props {
   viewport: MapSize
 }
 
-const CELL = 8
+// Four tiles per fog cell: half the old edge error at the fog boundary,
+// still cheap because the mask is only rebuilt when the frame changes.
+const CELL = 4
 const PAD = 2
 
 function ownCompanyId(world: WorldState, player: string): string | null {
