@@ -31,6 +31,35 @@ export interface RoomSession {
   fog?: boolean
 }
 
+/**
+ * Read a pasted room link into its parts: a full URL with `?room=..&host=..`,
+ * a bare query, or `CODE@host:port`. Null when it is not one.
+ */
+export function parseJoinInput(text: string): { code: string; host: string } | null {
+  const s = text.trim()
+  if (!s) return null
+  let code = ''
+  let host = ''
+  const at = s.lastIndexOf('@')
+  if (at >= 0) {
+    code = s.slice(0, at)
+    host = s.slice(at + 1)
+  } else {
+    try {
+      const query = s.includes('?') ? s.slice(s.indexOf('?') + 1) : s
+      const params = new URLSearchParams(query)
+      code = params.get('room') ?? ''
+      host = params.get('host') ?? ''
+    } catch {
+      return null
+    }
+  }
+  code = code.trim().toUpperCase()
+  host = host.trim()
+  if (!CODE_PATTERN.test(code) || !HOST_PATTERN.test(host)) return null
+  return { code, host }
+}
+
 export function parseRoomParams(search: string): RoomLink | null {
   try {
     const params = new URLSearchParams(search)

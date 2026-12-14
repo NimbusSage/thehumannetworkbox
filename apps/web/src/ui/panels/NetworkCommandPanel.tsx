@@ -9,6 +9,7 @@ import {
   clearRoomSession,
   createRoom,
   joinRoom,
+  parseJoinInput,
   readRoomSession,
   roomLinkFromLocation,
   setRoomFog,
@@ -116,8 +117,10 @@ export function NetworkCommandPanel({
   }
 
   const joinByForm = async () => {
-    const code = joinCode.trim() || link?.code || ''
-    const host = hostInput.trim() || link?.host || defaultHost
+    // The code box also takes a whole room link (or CODE@host:port).
+    const pasted = parseJoinInput(joinCode)
+    const code = pasted?.code ?? (joinCode.trim() || link?.code || '')
+    const host = pasted?.host ?? (hostInput.trim() || link?.host || defaultHost)
     const result = await joinRoom(code, host, joinPassword.trim() || undefined)
     if ('session' in result) {
       window.location.href = buildRoomLink(result.session.code, result.session.host)
@@ -596,8 +599,8 @@ export function NetworkCommandPanel({
             <input
               value={joinCode}
               onChange={(e) => setJoinCode(e.target.value)}
-              placeholder="Room code"
-              maxLength={12}
+              placeholder="Room code or link"
+              maxLength={200}
             />
             <button type="button" onClick={joinByForm}>
               Join with code
