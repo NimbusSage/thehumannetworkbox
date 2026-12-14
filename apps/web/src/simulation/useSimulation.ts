@@ -216,6 +216,8 @@ export function useSimulation(source: WorldSource = 'native'): {
       if (effectiveSource === 'wasm') return
       if (destroyed) return
       if (versionRefused) return
+      // A friend link before joining: no world requests until there is a token.
+      if (IS_ROOM_LINK && !readRoomSession()) return
       if (snapshotPendingRef.current) {
         if (!force) return
         if (snapshotAbort) snapshotAbort.abort()

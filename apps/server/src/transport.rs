@@ -329,34 +329,79 @@ pub fn filter_frame_for_player(encoded: &[u8], player: &str, is_host: bool, room
     let rmpv::Value::Map(mut top) = value else {
         return encoded.to_vec();
     };
-    let Some(rmpv::Value::Map(net)) = map_get_mut(&mut top, "network_companies") else {
-        return encoded.to_vec();
-    };
-    let mine: Vec<String> = map_get(net, "companies")
-        .and_then(rmpv::Value::as_array)
-        .map(|list| {
-            list.iter()
-                .filter_map(|c| {
-                    let m = c.as_map()?;
-                    let owner = map_get(m, "owner")?.as_str()?;
-                    if owner != player {
-                        return None;
-                    }
-                    map_get(m, "id")?.as_str().map(str::to_string)
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    for key in ["seen", "explored"] {
-        let Some(rmpv::Value::Array(list)) = map_get_mut(net, key) else {
-            continue;
+    // What this player may know: the sight circles and lineages of their own
+    // companies. Read them before the lists are cut down.
+    let sight;
+    {
+        let Some(rmpv::Value::Map(net)) = map_get_mut(&mut top, "network_companies") else {
+            return encoded.to_vec();
         };
-        list.retain(|c| {
-            c.as_map()
-                .and_then(|m| map_get(m, "company_id"))
-                .and_then(rmpv::Value::as_str)
-                .is_some_and(|id| mine.iter().any(|m| m == id))
-        });
+        let mine: Vec<String> = map_get(net, "companies")
+            .and_then(rmpv::Value::as_array)
+            .map(|list| {
+                list.iter()
+                    .filter_map(|c| {
+                        let m = c.as_map()?;
+                        let owner = map_get(m, "owner")?.as_str()?;
+                        if owner != player {
+                            return None;
+                        }
+                        map_get(m, "id")?.as_str().map(str::to_string)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let own = map_get(net, "companies")
+            .and_then(rmpv::Value::as_array)
+            .map(|list| {
+                list.iter()
+                    .filter_map(|c| {
+                        let m = c.as_map()?;
+                        let id = map_get(m, "id")?.as_str()?;
+                        if !mine.iter().any(|x| x == id) {
+                            return None;
+                        }
+                        map_get(m, "lineage")?.as_str().map(str::to_string)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut circles = Vec::new();
+        if let Some(list) = map_get(net, "seen").and_then(rmpv::Value::as_array) {
+            for c in list {
+                let Some(m) = c.as_map() else { continue };
+                let Some(id) = map_get(m, "company_id").and_then(rmpv::Value::as_str) else {
+                    continue;
+                };
+                if !mine.iter().any(|x| x == id) {
+                    continue;
+                }
+                if let (Some(x), Some(y), Some(r)) = (
+                    num(map_get(m, "x")),
+                    num(map_get(m, "y")),
+                    num(map_get(m, "r")),
+                ) {
+                    circles.push((x, y, r));
+                }
+            }
+        }
+        sight = Sight { circles, own };
+        for key in ["seen", "explored"] {
+            let Some(rmpv::Value::Array(list)) = map_get_mut(net, key) else {
+                continue;
+            };
+            list.retain(|c| {
+                c.as_map()
+                    .and_then(|m| map_get(m, "company_id"))
+                    .and_then(rmpv::Value::as_str)
+                    .is_some_and(|id| mine.iter().any(|m| m == id))
+            });
+        }
+    }
+    // Entity fog: hide what this player cannot see. Terrain, sky and
+    // world-wide records stay (this is not a per-player map).
+    if !sight.circles.is_empty() {
+        hide_unseen(&mut top, &sight);
     }
     let mut encoded_again = Vec::new();
     if rmpv::encode::write_value(&mut encoded_again, &rmpv::Value::Map(top)).is_err() {
@@ -399,6 +444,174 @@ pub fn filter_frame_for_player(encoded: &[u8], player: &str, is_host: bool, room
     out.push(1u8);
     out.extend_from_slice(&gz);
     out
+}
+
+/// One player's knowledge for entity fog: where their network reaches, and
+/// which lineages are theirs.
+struct Sight {
+    circles: Vec<(f64, f64, f64)>,
+    own: Vec<String>,
+}
+
+impl Sight {
+    fn sees(&self, x: f64, y: f64) -> bool {
+        self.circles.iter().any(|(cx, cy, r)| {
+            let dx = x - cx;
+            let dy = y - cy;
+            dx * dx + dy * dy <= r * r
+        })
+    }
+
+    fn owns(&self, lineage: &str) -> bool {
+        self.own.iter().any(|l| l == lineage)
+    }
+}
+
+fn num(v: Option<&rmpv::Value>) -> Option<f64> {
+    let v = v?;
+    v.as_f64()
+        .or_else(|| v.as_i64().map(|n| n as f64))
+        .or_else(|| v.as_u64().map(|n| n as f64))
+}
+
+/// Hides entities outside a player's sight. A player always knows their own
+/// lineage, wherever it walks. Entries with no readable position stay: better
+/// to show an odd record than to silently drop world state.
+fn hide_unseen(top: &mut Vec<(rmpv::Value, rmpv::Value)>, sight: &Sight) {
+    const XY: &[&str] = &[
+        "organisms",
+        "animals",
+        "farms",
+        "vehicles",
+        "carcasses",
+        "prayers",
+        "festivals",
+        "buildings",
+    ];
+    for key in XY {
+        let Some(rmpv::Value::Array(list)) = map_get_mut(top, key) else {
+            continue;
+        };
+        list.retain(|e| {
+            let Some(m) = e.as_map() else { return true };
+            if owned(m, sight) {
+                return true;
+            }
+            match (num(map_get(m, "x")), num(map_get(m, "y"))) {
+                (Some(x), Some(y)) => sight.sees(x, y),
+                _ => true,
+            }
+        });
+    }
+    for key in ["towns", "settlements", "ruins"] {
+        let Some(rmpv::Value::Array(list)) = map_get_mut(top, key) else {
+            continue;
+        };
+        list.retain(|e| {
+            let Some(m) = e.as_map() else { return true };
+            if owned(m, sight) {
+                return true;
+            }
+            let Some(center) = map_get(m, "center").and_then(rmpv::Value::as_array) else {
+                return true;
+            };
+            match (num(center.first()), num(center.get(1))) {
+                (Some(x), Some(y)) => sight.sees(x, y),
+                _ => true,
+            }
+        });
+    }
+    // The hot organism delta: parallel arrays plus sparse (index, value) pairs.
+    if let Some(rmpv::Value::Map(soa)) = map_get_mut(top, "organisms_hot") {
+        filter_hot(soa, sight);
+    }
+}
+
+fn owned(entity: &[(rmpv::Value, rmpv::Value)], sight: &Sight) -> bool {
+    ["lineage_id", "owner"]
+        .iter()
+        .filter_map(|key| map_get(entity, key))
+        .filter_map(rmpv::Value::as_str)
+        .any(|lineage| sight.owns(lineage))
+}
+
+fn filter_hot(soa: &mut Vec<(rmpv::Value, rmpv::Value)>, sight: &Sight) {
+    const PARALLEL: &[&str] = &[
+        "ids",
+        "xs",
+        "ys",
+        "vxs",
+        "vys",
+        "energies",
+        "healths",
+        "hydrations",
+        "fear_levels",
+        "infections",
+        "pregnants",
+        "carryings",
+        "carrying_types",
+        "target_xs",
+        "target_ys",
+    ];
+    const SPARSE: &[&str] = &["attracted_tos", "partner_ids", "thoughts"];
+    let n = map_get(soa, "ids")
+        .and_then(rmpv::Value::as_array)
+        .map(Vec::len)
+        .unwrap_or(0);
+    if n == 0 {
+        return;
+    }
+    let xs = map_get(soa, "xs").and_then(rmpv::Value::as_array).cloned().unwrap_or_default();
+    let ys = map_get(soa, "ys").and_then(rmpv::Value::as_array).cloned().unwrap_or_default();
+    // xs and ys are quantised to tenths of a tile (q_pos).
+    let keep: Vec<bool> = (0..n)
+        .map(|i| match (num(xs.get(i)), num(ys.get(i))) {
+            (Some(x), Some(y)) => sight.sees(x / 10.0, y / 10.0),
+            _ => true,
+        })
+        .collect();
+    if keep.iter().all(|k| *k) {
+        return;
+    }
+    let mut remap = vec![usize::MAX; n];
+    let mut next = 0usize;
+    for (i, kept) in keep.iter().enumerate() {
+        if *kept {
+            remap[i] = next;
+            next += 1;
+        }
+    }
+    for key in PARALLEL {
+        let Some(rmpv::Value::Array(a)) = map_get_mut(soa, key) else {
+            continue;
+        };
+        if a.len() != n {
+            continue;
+        }
+        let kept: Vec<rmpv::Value> = a
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| keep[*i])
+            .map(|(_, v)| v.clone())
+            .collect();
+        *a = kept;
+    }
+    for key in SPARSE {
+        let Some(rmpv::Value::Array(a)) = map_get_mut(soa, key) else {
+            continue;
+        };
+        a.retain_mut(|pair| {
+            let rmpv::Value::Array(p) = pair else { return true };
+            let Some(idx) = p.first().and_then(rmpv::Value::as_u64).map(|i| i as usize) else {
+                return true;
+            };
+            if idx >= n || !keep[idx] {
+                return false;
+            }
+            p[0] = rmpv::Value::from(remap[idx] as u64);
+            true
+        });
+    }
 }
 
 fn map_get<'a>(map: &'a [(rmpv::Value, rmpv::Value)], key: &str) -> Option<&'a rmpv::Value> {
@@ -542,6 +755,163 @@ mod tests {
             }),
             "binary fields are preserved"
         );
+    }
+
+
+    /// Entity fog: what a player cannot see is not sent. Own lineage is
+    /// always known; terrain and world-wide records stay.
+    #[test]
+    fn filter_hides_entities_outside_the_players_sight() {
+        use rmpv::Value;
+        let site = |id: &str, owner: &str, lineage: &str, x: u64, y: u64| {
+            Value::Map(vec![
+                (Value::from("id"), Value::from(id)),
+                (Value::from("owner"), Value::from(owner)),
+                (Value::from("lineage"), Value::from(lineage)),
+                (Value::from("x"), Value::from(x)),
+                (Value::from("y"), Value::from(y)),
+            ])
+        };
+        let circle = |company: &str, x: u64, y: u64, r: u64| {
+            Value::Map(vec![
+                (Value::from("company_id"), Value::from(company)),
+                (Value::from("x"), Value::from(x)),
+                (Value::from("y"), Value::from(y)),
+                (Value::from("r"), Value::from(r)),
+            ])
+        };
+        let org = |id: &str, lineage: &str, x: u64, y: u64| {
+            Value::Map(vec![
+                (Value::from("id"), Value::from(id)),
+                (Value::from("lineage_id"), Value::from(lineage)),
+                (Value::from("x"), Value::from(x)),
+                (Value::from("y"), Value::from(y)),
+            ])
+        };
+        let town = |id: u64, lineage: &str, x: u64, y: u64| {
+            Value::Map(vec![
+                (Value::from("id"), Value::from(id)),
+                (Value::from("lineage_id"), Value::from(lineage)),
+                (Value::from("center"), Value::Array(vec![Value::from(x), Value::from(y)])),
+            ])
+        };
+        let point = |x: u64, y: u64| {
+            Value::Map(vec![(Value::from("x"), Value::from(x)), (Value::from("y"), Value::from(y))])
+        };
+        let building = |owner: &str, x: u64, y: u64| {
+            Value::Map(vec![
+                (Value::from("owner"), Value::from(owner)),
+                (Value::from("x"), Value::from(x)),
+                (Value::from("y"), Value::from(y)),
+            ])
+        };
+        let payload = Value::Map(vec![
+            (Value::from("tick"), Value::from(10)),
+            (
+                Value::from("network_companies"),
+                Value::Map(vec![
+                    (
+                        Value::from("companies"),
+                        Value::Array(vec![
+                            site("c1", "p1", "L1", 10, 10),
+                            site("c2", "p2", "L2", 100, 100),
+                        ]),
+                    ),
+                    (
+                        Value::from("seen"),
+                        Value::Array(vec![circle("c1", 10, 10, 5), circle("c2", 100, 100, 5)]),
+                    ),
+                    (Value::from("explored"), Value::Array(vec![])),
+                ]),
+            ),
+            (
+                Value::from("organisms"),
+                Value::Array(vec![
+                    org("o1", "L1", 12, 12),
+                    org("o2", "L2", 102, 102),
+                    org("o3", "L2", 300, 300),
+                    org("o4", "L9", 300, 301),
+                ]),
+            ),
+            (
+                Value::from("towns"),
+                Value::Array(vec![town(1, "L1", 12, 12), town(2, "L2", 102, 102), town(3, "L9", 500, 500)]),
+            ),
+            (
+                Value::from("animals"),
+                Value::Array(vec![point(11, 11), point(101, 101), point(900, 900)]),
+            ),
+            (
+                Value::from("buildings"),
+                Value::Array(vec![building("L1", 12, 12), building("L9", 800, 800)]),
+            ),
+            (
+                Value::from("organisms_hot"),
+                Value::Map(vec![
+                    (Value::from("ids"), Value::Array(vec![Value::from("o1"), Value::from("o2"), Value::from("o3")])),
+                    (Value::from("xs"), Value::Array(vec![Value::from(120), Value::from(1020), Value::from(3000)])),
+                    (Value::from("ys"), Value::Array(vec![Value::from(120), Value::from(1020), Value::from(3000)])),
+                    (Value::from("energies"), Value::Array(vec![Value::from(1), Value::from(2), Value::from(3)])),
+                    (
+                        Value::from("thoughts"),
+                        Value::Array(vec![
+                            Value::Array(vec![Value::from(1), Value::from("near")]),
+                            Value::Array(vec![Value::from(2), Value::from("far")]),
+                        ]),
+                    ),
+                ]),
+            ),
+        ]);
+        let mut raw = Vec::new();
+        rmpv::encode::write_value(&mut raw, &payload).unwrap();
+        let mut frame = vec![0u8];
+        frame.extend_from_slice(&raw);
+
+        let out = filter_frame_for_player(&frame, "p2", false, true);
+        let decoded = rmpv::decode::read_value(&mut &out[1..]).expect("filtered frame decodes");
+        let rmpv::Value::Map(top) = decoded else { panic!("frame map") };
+        let ids = |key: &str| -> Vec<String> {
+            map_get(&top, key)
+                .and_then(rmpv::Value::as_array)
+                .map(|list| {
+                    list.iter()
+                        .filter_map(|e| e.as_map().and_then(|m| map_get(m, "id")).and_then(rmpv::Value::as_str).map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        // Sight lists: only the player's own company.
+        let net = map_get(&top, "network_companies").unwrap().as_map().unwrap();
+        let seen = map_get(net, "seen").unwrap().as_array().unwrap();
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0].as_map().unwrap().first().unwrap().1.as_str(), Some("c2"));
+        // Entities: in sight or your own lineage; never a stranger outside.
+        assert_eq!(ids("organisms"), vec!["o2", "o3"]);
+        let towns = map_get(&top, "towns").and_then(rmpv::Value::as_array).unwrap();
+        assert_eq!(towns.len(), 1, "only the town in sight or of your lineage");
+        assert_eq!(
+            towns[0].as_map().and_then(|m| map_get(m, "id")).and_then(rmpv::Value::as_u64),
+            Some(2)
+        );
+        let animals = map_get(&top, "animals").and_then(rmpv::Value::as_array).unwrap();
+        assert_eq!(animals.len(), 1, "only the animal at 101,101 is seen");
+        assert_eq!(
+            animals[0].as_map().and_then(|m| map_get(m, "x")).and_then(rmpv::Value::as_u64),
+            Some(101)
+        );
+        assert_eq!(
+            map_get(&top, "buildings").and_then(rmpv::Value::as_array).map(Vec::len),
+            Some(0),
+            "no building of p2, none in sight"
+        );
+        // The hot delta keeps only the in-sight organism, remapping sparse rows.
+        let soa = map_get(&top, "organisms_hot").unwrap().as_map().unwrap();
+        assert_eq!(map_get(soa, "ids").unwrap().as_array().unwrap().len(), 1);
+        assert_eq!(map_get(soa, "xs").unwrap().as_array().unwrap()[0].as_u64(), Some(1020));
+        assert_eq!(map_get(soa, "energies").unwrap().as_array().unwrap()[0].as_u64(), Some(2));
+        let thoughts = map_get(soa, "thoughts").unwrap().as_array().unwrap();
+        assert_eq!(thoughts.len(), 1, "the far thought is dropped");
+        assert_eq!(thoughts[0].as_array().unwrap()[0].as_u64(), Some(0), "index remapped");
     }
 
     #[test]

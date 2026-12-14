@@ -611,3 +611,23 @@ Review found real holes; this slice closes them.
 
 Keeping upstream work without hurting the fork is written down in
 `docs/UPSTREAM.md`.
+
+## Entity fog from the server (slice 17)
+
+The per-player filter now hides entities, not only the sight lists. For a
+room member the server drops people, animals, towns, settlements, ruins,
+farms, vehicles, carcasses, prayers, festivals and buildings that lie
+outside that player's own sight circles (Euclidean, as the fog is drawn),
+and it filters the hot organism delta too, remapping its sparse rows. A
+player always keeps their own lineage, wherever it walks.
+
+Terrain, the sky and world-wide records still reach every client: this is
+entity fog, not a per-player map. When a player has no sight circles yet
+(before their first network tick) the frame passes through, so a new
+player is never blind. The cost is a decode, filter and re-encode of every
+frame for every member.
+
+Checked live with two tokens on one room: the host frame held 313 people,
+57 towns, 495 animals and 1500 buildings; the member frame held 0 people,
+0 towns, 0 animals and only their own 6 buildings. The browser joined by
+password, reloaded and rendered the filtered world with no page errors.
