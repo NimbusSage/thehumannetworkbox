@@ -4,7 +4,8 @@ import type { Settings } from './settings'
 
 /**
  * Build the environment used by the downloadable game's bundled simulation:
- * loopback only, no monthly rollover, and the player's own speed and cap.
+ * loopback only (unless the player allows friends, which binds the network
+ * and turns on rooms), no monthly rollover, and the player's own speed and cap.
  */
 export function rssLimitsMb(totalMemoryBytes: number): {
   elevatedMb: number
@@ -28,7 +29,8 @@ export function buildLocalSimEnv(
     TICK_MS: String(settings.tickMs),
     MAX_POPULATION: String(settings.populationCap),
     PORT: String(port),
-    BIND_HOST: '127.0.0.1',
+    BIND_HOST: settings.allowFriends ? '0.0.0.0' : '127.0.0.1',
+    THB_ROOMS: settings.allowFriends ? '1' : '0',
     THB_PROFILE: 'local',
     THB_MONTHLY_ROLLOVER: '0',
     THB_EXTRA_CORS_ORIGINS: 'null',

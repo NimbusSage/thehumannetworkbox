@@ -11,6 +11,7 @@ export interface DesktopSettings {
   autoLaunch: boolean
   startMinimized: boolean
   pauseWhenHidden: boolean
+  allowFriends: boolean
 }
 
 export interface SimStatus {

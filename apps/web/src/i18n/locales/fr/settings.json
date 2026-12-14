@@ -161,6 +161,8 @@
     "startHiddenDesc": "Démarre dans la zone de notification sans ouvrir de fenêtre.",
     "pauseWhenHidden": "Mettre en pause si masqué",
     "pauseWhenHiddenDesc": "Arrête le dessin pendant que la fenêtre est réduite. Économise le CPU.",
+    "allowFriends": "Autoriser les amis sur mon réseau",
+    "allowFriendsDesc": "Lie le jeu à votre réseau et active les salons, pour que d’autres machines puissent rejoindre avec un lien de salon. Désactivé le garde privé sur cet ordinateur.",
     "saveFolder": "Dossier de sauvegarde",
     "defaultFolder": "par défaut (dossier de données de l'application)",
     "defaultFolderLabel": "le dossier de données de l'application par défaut",

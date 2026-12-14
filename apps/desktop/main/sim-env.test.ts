@@ -21,6 +21,7 @@ function settings(overrides: Partial<Settings> = {}): Settings {
     autoLaunch: false,
     startMinimized: false,
     pauseWhenHidden: true,
+    allowFriends: false,
     locale: null,
   }
   return { ...defaults, ...overrides }
@@ -33,7 +34,14 @@ test('local simulation profile disables rollover and forwards its population cap
   assert.equal(env.THB_MONTHLY_ROLLOVER, '0')
   assert.equal(env.MAX_POPULATION, '777')
   assert.equal(env.BIND_HOST, '127.0.0.1')
+  assert.equal(env.THB_ROOMS, '0')
   assert.equal(env.PORT, '4321')
+})
+
+test('allowing friends binds the network and turns on rooms', () => {
+  const env = buildLocalSimEnv(settings({ allowFriends: true }), 4321, {})
+  assert.equal(env.BIND_HOST, '0.0.0.0')
+  assert.equal(env.THB_ROOMS, '1')
 })
 
 test('desktop scales the process-memory limits to the machine instead of the hosted 320/480 MB', () => {

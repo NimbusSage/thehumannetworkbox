@@ -161,6 +161,8 @@
     "startHiddenDesc": "Start in the tray without opening a window.",
     "pauseWhenHidden": "Pause when hidden",
     "pauseWhenHiddenDesc": "Stop drawing while the window is minimized. Saves CPU.",
+    "allowFriends": "Allow friends on my network",
+    "allowFriendsDesc": "Bind the game to your network and turn on rooms, so other machines can join with a room link. Off keeps it private to this computer.",
     "saveFolder": "Save folder",
     "defaultFolder": "default (app data folder)",
     "defaultFolderLabel": "the default app data folder",

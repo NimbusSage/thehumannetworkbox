@@ -1002,6 +1002,17 @@ export function DesktopSettingsModal({ onClose }: Props) {
                         label={t('settings.desktop.pauseWhenHidden')}
                       />
                     </SettingRow>
+                    <SettingRow
+                      title={t('settings.desktop.allowFriends')}
+                      desc={t('settings.desktop.allowFriendsDesc')}
+                    >
+                      <Switch
+                        checked={settings.allowFriends}
+                        onChange={(v) => update({ allowFriends: v })}
+                        disabled={busy}
+                        label={t('settings.desktop.allowFriends')}
+                      />
+                    </SettingRow>
                   </Section>
                   <Section title={t('settings.desktop.saveFolder')}>
                     <code className="settings-path">

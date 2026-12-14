@@ -161,6 +161,8 @@
     "startHiddenDesc": "Inicia en la bandeja sin abrir una ventana.",
     "pauseWhenHidden": "Pausar cuando esté oculto",
     "pauseWhenHiddenDesc": "Deja de dibujar mientras la ventana está minimizada. Ahorra CPU.",
+    "allowFriends": "Permitir amigos en mi red",
+    "allowFriendsDesc": "Vincula el juego a tu red y activa salas para que otras máquinas puedan unirse con un enlace de sala. Desactivado lo mantiene privado en este equipo.",
     "saveFolder": "Carpeta de guardado",
     "defaultFolder": "predeterminada (carpeta de datos de la aplicación)",
     "defaultFolderLabel": "la carpeta de datos predeterminada de la aplicación",

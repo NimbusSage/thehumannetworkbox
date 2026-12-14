@@ -161,6 +161,8 @@
     "startHiddenDesc": "Startet im Infobereich, ohne ein Fenster zu öffnen.",
     "pauseWhenHidden": "Pausieren, wenn versteckt",
     "pauseWhenHiddenDesc": "Hört auf zu zeichnen, während das Fenster minimiert ist. Spart CPU.",
+    "allowFriends": "Freunde im Netzwerk zulassen",
+    "allowFriendsDesc": "Bindet das Spiel an dein Netzwerk und aktiviert Räume, damit andere Rechner über einen Raumlink beitreten können. Aus bleibt es privat auf diesem Rechner.",
     "saveFolder": "Speicherordner",
     "defaultFolder": "Standard (App-Datenordner)",
     "defaultFolderLabel": "der Standard-App-Datenordner",

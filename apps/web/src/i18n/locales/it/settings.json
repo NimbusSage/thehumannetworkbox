@@ -161,6 +161,8 @@
     "startHiddenDesc": "Avvia nell'area di notifica senza aprire una finestra.",
     "pauseWhenHidden": "Metti in pausa se nascosto",
     "pauseWhenHiddenDesc": "Smette di disegnare mentre la finestra è ridotta a icona. Riduce l'uso di CPU.",
+    "allowFriends": "Consenti amici sulla mia rete",
+    "allowFriendsDesc": "Collega il gioco alla tua rete e attiva le stanze, così altre macchine possono unirsi con un link stanza. Disattivato resta privato su questo computer.",
     "saveFolder": "Cartella di salvataggio",
     "defaultFolder": "predefinita (cartella dati dell'app)",
     "defaultFolderLabel": "la cartella dati predefinita dell'app",

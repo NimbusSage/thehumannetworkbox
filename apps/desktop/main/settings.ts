@@ -18,6 +18,9 @@ export interface Settings {
   autoLaunch: boolean;
   startMinimized: boolean;
   pauseWhenHidden: boolean;
+  // Let other machines on the network join this one as a room (the bundled
+  // simulation binds the network instead of loopback).
+  allowFriends: boolean;
   // The language the game showed last, reported by the renderer (see
   // app:setLocale). Null until it has reported; the shell then uses the OS.
   locale: string | null;
@@ -32,6 +35,7 @@ const DEFAULT_SETTINGS: Settings = {
   autoLaunch: false,
   startMinimized: false,
   pauseWhenHidden: true,
+  allowFriends: false,
   locale: null,
 };
 
@@ -124,6 +128,7 @@ export function normalizeSettings(input: unknown): Settings {
     autoLaunch: booleanOr(input.autoLaunch, DEFAULT_SETTINGS.autoLaunch),
     startMinimized: booleanOr(input.startMinimized, DEFAULT_SETTINGS.startMinimized),
     pauseWhenHidden: booleanOr(input.pauseWhenHidden, DEFAULT_SETTINGS.pauseWhenHidden),
+    allowFriends: booleanOr(input.allowFriends, DEFAULT_SETTINGS.allowFriends),
     locale: typeof input.locale === "string" ? input.locale : null,
   };
 }

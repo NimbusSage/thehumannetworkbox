@@ -161,6 +161,8 @@
     "startHiddenDesc": "Uruchamia w zasobniku bez otwierania okna.",
     "pauseWhenHidden": "Wstrzymaj, gdy ukryty",
     "pauseWhenHiddenDesc": "Przestaje rysować, gdy okno jest zminimalizowane. Oszczędza CPU.",
+    "allowFriends": "Zezwól znajomym w mojej sieci",
+    "allowFriendsDesc": "Wiąże grę z twoją siecią i włącza pokoje, aby inne maszyny mogły dołączyć przez link do pokoju. Wyłączone zostawia grę prywatną na tym komputerze.",
     "saveFolder": "Folder zapisu",
     "defaultFolder": "domyślny (folder danych aplikacji)",
     "defaultFolderLabel": "domyślny folder danych aplikacji",

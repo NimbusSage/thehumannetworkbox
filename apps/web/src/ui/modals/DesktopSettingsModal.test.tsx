@@ -27,6 +27,7 @@ const SETTINGS: DesktopSettings = {
   autoLaunch: false,
   startMinimized: false,
   pauseWhenHidden: true,
+  allowFriends: false,
 }
 
 function bridge(overrides: {
@@ -132,7 +133,7 @@ describe('DesktopSettingsModal while a save is in flight', () => {
     await m.openAppTab()
     await m.flush()
     const switches = [...document.querySelectorAll<HTMLButtonElement>('button[role="switch"]')]
-    expect(switches).toHaveLength(4)
+    expect(switches).toHaveLength(5)
     await act(async () => {
       m.button('save settings').click()
     })

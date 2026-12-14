@@ -161,6 +161,8 @@
     "startHiddenDesc": "Pencere açmadan sistem tepsisinde başlat.",
     "pauseWhenHidden": "Gizliyken duraklat",
     "pauseWhenHiddenDesc": "Pencere simge durumuna küçültülmüşken çizmeyi durdur. CPU tasarrufu sağlar.",
+    "allowFriends": "Ağımdaki arkadaşlara izin ver",
+    "allowFriendsDesc": "Oyunu ağınıza bağlar ve oda özelliğini açar; böylece diğer makineler oda bağlantısıyla katılabilir. Kapalıyken bu bilgisayarda özel kalır.",
     "saveFolder": "Kayıt klasörü",
     "defaultFolder": "varsayılan (uygulama veri klasörü)",
     "defaultFolderLabel": "varsayılan uygulama veri klasörü",

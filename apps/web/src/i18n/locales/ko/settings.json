@@ -161,6 +161,8 @@
     "startHiddenDesc": "창을 열지 않고 트레이에서 시작합니다.",
     "pauseWhenHidden": "숨기면 일시 정지",
     "pauseWhenHiddenDesc": "창이 최소화된 동안 그리기를 멈춥니다. CPU를 절약합니다.",
+    "allowFriends": "내 네트워크의 친구 허용",
+    "allowFriendsDesc": "게임을 네트워크에 연결하고 방을 켜서 다른 컴퓨터가 방 링크로 참여할 수 있게 합니다. 끄면 이 컴퓨터에서만 비공개로 유지됩니다.",
     "saveFolder": "저장 폴더",
     "defaultFolder": "기본값(앱 데이터 폴더)",
     "defaultFolderLabel": "기본 앱 데이터 폴더",

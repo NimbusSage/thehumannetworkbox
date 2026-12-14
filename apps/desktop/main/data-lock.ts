@@ -193,8 +193,11 @@ export function pidWasRecycled(
   const startedAfterLock = identity.startedAt > acquiredAt + OWNER_START_MARGIN_MS;
   const own = executableKey(ownExecutable);
   const other = executableKey(identity.name);
+  // Before the rebrand the app was The Human Box. A process from an older
+  // install is still us, so its lock must never be taken for a recycled pid.
+  const legacy = other === "the human box";
   // `ps comm` truncates to 15 characters on Linux.
-  const sameProgram = other === own || (other.length >= 15 && own.startsWith(other));
+  const sameProgram = other === own || legacy || (other.length >= 15 && own.startsWith(other));
   return startedAfterLock && !sameProgram;
 }
 

@@ -161,6 +161,8 @@
     "startHiddenDesc": "在系统托盘中启动，不打开窗口。",
     "pauseWhenHidden": "隐藏时暂停",
     "pauseWhenHiddenDesc": "窗口最小化时停止绘制，节省 CPU。",
+    "allowFriends": "允许我的网络上的好友加入",
+    "allowFriendsDesc": "将游戏绑定到你的网络并开启房间，让其他机器可以通过房间链接加入。关闭时仅在本机私有。",
     "saveFolder": "存档文件夹",
     "defaultFolder": "默认（应用数据文件夹）",
     "defaultFolderLabel": "默认的应用数据文件夹",

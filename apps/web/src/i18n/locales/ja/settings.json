@@ -161,6 +161,8 @@
     "startHiddenDesc": "ウィンドウを開かず、トレイで起動します。",
     "pauseWhenHidden": "非表示時に一時停止",
     "pauseWhenHiddenDesc": "ウィンドウが最小化されている間は描画を止めます。CPU を節約します。",
+    "allowFriends": "ネットワーク上のフレンドを許可",
+    "allowFriendsDesc": "ゲームをネットワークに公開してルームを有効にし、他のマシンがルームリンクで参加できるようにします。オフのままならこのコンピューター内だけで遊べます。",
     "saveFolder": "セーブフォルダ",
     "defaultFolder": "既定（アプリのデータフォルダ）",
     "defaultFolderLabel": "既定のアプリデータフォルダ",
