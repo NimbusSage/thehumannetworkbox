@@ -13,14 +13,16 @@ interface Props {
   onFocusOrg: (id: string) => void
 }
 
+// The machine-cult interior: cold slate walls, a dark deck floor and the
+// faint edge light of a running console room.
 const PALETTE: RoomPalette = {
-  wall: '#9a8a6a',
-  wallShade: '#6a5840',
-  wallHighlight: '#bcae8e',
-  floor: '#6e624a',
-  floorPlank: '#574c38',
-  floorShade: '#332c20',
-  outside: '#181410',
+  wall: '#243450',
+  wallShade: '#16233a',
+  wallHighlight: '#3a5578',
+  floor: '#182438',
+  floorPlank: '#111a2a',
+  floorShade: '#0a1018',
+  outside: '#080c14',
 }
 
 // Pews span cols 3-5 and 8-10 on rows 6-7; worshippers stand behind

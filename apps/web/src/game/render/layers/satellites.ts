@@ -24,6 +24,17 @@ export function draw_satellites(f: DrawFrame) {
     const dy = Math.round(Math.sin(rad) * reach * 0.5) - 3
     const px = (gx - ox + dx) * TILE + TILE / 2
     const py = (gy - oy + dy) * TILE + TILE / 2
+    // A short fading trail behind the body along its ring, only when zoomed in:
+    // it shows the satellite is moving on an orbit, not parked.
+    if (!f.overview) {
+      for (let k = 1; k <= 3; k++) {
+        const back = rad - k * 0.22
+        const tx = (gx - ox + Math.round(Math.cos(back) * reach)) * TILE + TILE / 2
+        const ty = (gy - oy + Math.round(Math.sin(back) * reach * 0.5) - 3) * TILE + TILE / 2
+        ctx.fillStyle = `rgba(232, 244, 255, ${0.18 / k})`
+        ctx.fillRect(Math.round(tx), Math.round(ty), Math.max(1, 3 - k), Math.max(1, 3 - k))
+      }
+    }
     const body = s.kind === 'deep_space_relay' ? '#f2c84b' : s.kind === 'orbital_relay' ? '#9fd8ff' : '#e8f4ff'
     ctx.fillStyle = 'rgba(0,0,0,0.35)'
     ctx.fillRect(Math.round(px - 5), Math.round(py - 1), 10, 2)
