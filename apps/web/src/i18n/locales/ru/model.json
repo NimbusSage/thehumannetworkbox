@@ -1400,7 +1400,10 @@
         "entropicNoise": "Энтропийный шум",
         "oneiricDreamnet": "Сновидческая сеть",
         "mythicLore": "Мифическое знание",
-        "omegaPoint": "Точка Омега"
+        "omegaPoint": "Точка Омега",
+        "signalBloom": "Цветение сигнала",
+        "networkConfluence": "Слияние сетей",
+        "stellarWeave": "Звёздное плетение"
       }
 
     },

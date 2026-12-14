@@ -28,7 +28,12 @@ work without ever letting it damage the fork.
    `apps/web/src/game/render/SatelliteMarkers.tsx`, and
    `apps/web/src/simulation/room.ts`. Upstream rarely touches these, so they
    merge cleanly.
-5. **Keep upstream-file edits small and marked.** When we must change an
+5. **Theme every new era in the same sync.** When upstream adds an era,
+   give it a networking / human-communications name right away (a light
+   touch is best: add a word or change part of the name) and add it to
+   `era-words.ts` and every locale's `words.era.themed`. Leaving one
+   un-themed splits the UI between two naming styles.
+6. **Keep upstream-file edits small and marked.** When we must change an
    upstream file (frame serialisation, command registry, era names), keep it
    to a few lines with a `// NetworkBox:` comment, so a conflict is trivial
    to resolve by hand.

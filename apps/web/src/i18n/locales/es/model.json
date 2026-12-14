@@ -1376,7 +1376,10 @@
         "entropicNoise": "Ruido entrópico",
         "oneiricDreamnet": "Red onírica",
         "mythicLore": "Saber mítico",
-        "omegaPoint": "Punto Omega"
+        "omegaPoint": "Punto Omega",
+        "signalBloom": "Floración de señal",
+        "networkConfluence": "Confluencia de redes",
+        "stellarWeave": "Trama estelar"
       }
 
     },

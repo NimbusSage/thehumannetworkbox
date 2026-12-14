@@ -1405,7 +1405,10 @@
         "entropicNoise": "Szum entropijny",
         "oneiricDreamnet": "Sieć senna",
         "mythicLore": "Wiedza mityczna",
-        "omegaPoint": "Punkt Omega"
+        "omegaPoint": "Punkt Omega",
+        "signalBloom": "Rozkwit sygnału",
+        "networkConfluence": "Konfluencja sieci",
+        "stellarWeave": "Gwiezdny splot"
       }
 
     },

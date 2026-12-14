@@ -1376,7 +1376,10 @@
         "entropicNoise": "Entropisches Rauschen",
         "oneiricDreamnet": "Traumnetz",
         "mythicLore": "Mythische Kunde",
-        "omegaPoint": "Omegapunkt"
+        "omegaPoint": "Omegapunkt",
+        "signalBloom": "Signalblüte",
+        "networkConfluence": "Netzkonfluenz",
+        "stellarWeave": "Sternengeflecht"
       }
 
     },
